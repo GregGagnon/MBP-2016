@@ -1,0 +1,198 @@
+name: upstream-watch
+# Daily, before the 06:00 UTC image build:
+#  1. sync:   re-vendor rcarmo/fedora-silverblue-macbook. If anything changed,
+#             open/update the "upstream-sync" pull request and start a test
+#             build of that branch (published as :br-upstream-sync-45).
+#  2. kernel: check the base image's kernel against the kernel series the
+#             vendored audio driver accepts, and keep one tracking issue open
+#             while it is unsupported (the daily build fails on purpose then).
+on:
+  schedule:
+    - cron: "30 4 * * *"
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Upstream ref to vendor (commit, tag or branch)
+        required: false
+        default: main
+
+permissions: {}
+
+concurrency:
+  group: upstream-watch
+  cancel-in-progress: false
+
+env:
+  UPSTREAM_REPO: rcarmo/fedora-silverblue-macbook
+  SYNC_BRANCH: upstream-sync
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write      # push the sync branch
+      pull-requests: write # open/update the PR
+      actions: write       # dispatch the test build
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Vendor upstream
+        id: vendor
+        run: |
+          old=$(sed -n 's/^commit=//p' files/upstream/rcarmo/UPSTREAM)
+          old_series=$(files/scripts/lib/supported-kernels.sh)
+          scripts/sync-upstream.sh "${{ inputs.ref || 'main' }}"
+          new=$(sed -n 's/^commit=//p' files/upstream/rcarmo/UPSTREAM)
+          new_series=$(files/scripts/lib/supported-kernels.sh)
+          {
+            echo "old=$old"
+            echo "new=$new"
+            echo "old_series=$old_series"
+            echo "new_series=$new_series"
+          } >> "$GITHUB_OUTPUT"
+          # Only the pin file changed: upstream moved on, but nothing the image
+          # uses did (docs, logs, tools). Keep the current pin; no PR.
+          changes=$(git status --porcelain -- files/upstream | grep -v ' files/upstream/rcarmo/UPSTREAM$' || true)
+          if [ -z "$changes" ]; then
+            git checkout -- files/upstream
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "Nothing the image uses changed upstream (pinned ${old:0:7}, upstream ${new:0:7})." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          # Same content as the open sync branch already carries: no re-push, no rebuild.
+          if git fetch --quiet origin "$SYNC_BRANCH" 2>/dev/null; then
+            git add -A files/upstream
+            if git diff --cached --quiet FETCH_HEAD -- files/upstream; then
+              echo "changed=false" >> "$GITHUB_OUTPUT"
+              echo "Branch $SYNC_BRANCH already carries upstream ${new:0:7}." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            git reset --quiet
+          fi
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Write PR description
+        if: steps.vendor.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OLD: ${{ steps.vendor.outputs.old }}
+          NEW: ${{ steps.vendor.outputs.new }}
+          OLD_SERIES: ${{ steps.vendor.outputs.old_series }}
+          NEW_SERIES: ${{ steps.vendor.outputs.new_series }}
+        run: |
+          {
+            echo "Automated re-vendor of [$UPSTREAM_REPO](https://github.com/$UPSTREAM_REPO) from \`${OLD:0:7}\` to \`${NEW:0:7}\`."
+            echo
+            if [ "$OLD_SERIES" != "$NEW_SERIES" ]; then
+              echo "### ⚠️ Supported kernel series changed: \`$OLD_SERIES\` → \`$NEW_SERIES\`"
+              echo
+            else
+              echo "Supported kernel series: \`$NEW_SERIES\` (unchanged)."
+              echo
+            fi
+            echo "### Upstream commits"
+            gh api "repos/$UPSTREAM_REPO/compare/$OLD...$NEW" \
+              --jq '.commits[] | "- [`\(.sha[0:7])`](\(.html_url)) \(.commit.message | split("\n")[0])"' \
+              || echo "_(could not list commits)_"
+            echo
+            echo "### Package versions"
+            echo '```diff'
+            git diff -U0 -- 'files/upstream/rcarmo/packaging/*.spec' | grep -E '^[-+](Version|Release|Conflicts):' || echo "(unchanged)"
+            echo '```'
+            echo
+            echo "### Changed vendored files"
+            echo '```'
+            git add -A files/upstream
+            git diff --cached --stat -- files/upstream | tail -40
+            echo '```'
+            echo
+            echo "### Before merging"
+            echo "- [ ] The test build of this branch passed (Actions → bluebuild, branch \`$SYNC_BRANCH\`)."
+            echo "- [ ] Read the upstream [support matrix](https://github.com/$UPSTREAM_REPO#supported-fedora-and-kernel-versions) and [known issues](https://github.com/$UPSTREAM_REPO/blob/main/docs/KNOWN-ISSUES.md) for anything new."
+            echo "- [ ] If \`install-macbook-config.sh\` reported new files or the NVRAM changed, review them."
+            echo "- [ ] Optional: try it on the MacBook first: \`sudo bootc switch ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/mbp-2016:br-$SYNC_BRANCH-45\`, then switch back to \`:latest\` after merging."
+          } > "$RUNNER_TEMP/pr-body.md"
+          cat "$RUNNER_TEMP/pr-body.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Push branch and open or update PR
+        if: steps.vendor.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEW: ${{ steps.vendor.outputs.new }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$SYNC_BRANCH"
+          git add -A files/upstream
+          git commit -m "Vendor $UPSTREAM_REPO at ${NEW:0:7}"
+          git push --force origin "$SYNC_BRANCH"
+          title="Vendor upstream MacBook drivers/config at ${NEW:0:7}"
+          if gh pr view "$SYNC_BRANCH" --json state --jq .state 2>/dev/null | grep -qx OPEN; then
+            gh pr edit "$SYNC_BRANCH" --title "$title" --body-file "$RUNNER_TEMP/pr-body.md"
+          else
+            gh pr create --head "$SYNC_BRANCH" --base "${{ github.event.repository.default_branch }}" \
+              --title "$title" --body-file "$RUNNER_TEMP/pr-body.md"
+          fi
+
+      # Pushes and PRs made with GITHUB_TOKEN do not trigger other workflows,
+      # but workflow_dispatch does: start the image build for the branch.
+      - name: Start test build
+        if: steps.vendor.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run build.yml --ref "$SYNC_BRANCH"
+
+  kernel:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compare base image kernel with supported series
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          kernel=$(scripts/base-image-kernel.sh)
+          series=$(files/scripts/lib/supported-kernels.sh)
+          base=$(sed -nE 's/^base-image: *([^ #]+).*/\1/p' recipes/recipe.yml)
+          version=$(sed -nE 's/^image-version: *([^ #]+).*/\1/p' recipes/recipe.yml)
+          title_prefix="Kernel watch:"
+          existing=$(gh issue list --state open --search "\"$title_prefix\" in:title" --json number --jq '.[0].number // empty')
+
+          latest=$(scripts/base-image-kernel.sh latest || echo unknown)
+          {
+            echo "Base image \`$base:$version\` kernel: \`$kernel\`"
+            echo "Supported series: \`$series\`"
+            echo "Base image \`:latest\` kernel: \`$latest\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if files/scripts/lib/supported-kernels.sh "$kernel"; then
+            echo "Supported." >> "$GITHUB_STEP_SUMMARY"
+            if [ -n "$existing" ]; then
+              gh issue close "$existing" --comment "Base image kernel is now \`$kernel\`, within the supported series (\`$series\`). Builds should succeed again."
+            fi
+            exit 0
+          fi
+
+          body=$(cat <<EOF
+          The base image \`$base:$version\` now ships kernel **\`$kernel\`**. The vendored CS8409 audio driver only accepts kernel series \`$series\`, so the daily image build fails on purpose and \`:latest\` stays on the last good image. Nothing breaks on the laptop; it just stops receiving updates.
+
+          Options:
+          - **Wait** for [upstream](https://github.com/$UPSTREAM_REPO) to review the new kernel series. The \`upstream-watch\` workflow opens a PR as soon as it lands.
+          - **Pin** an older base image build in \`recipes/recipe.yml\` (for example a dated \`image-version\` tag) to keep getting other updates in the meantime.
+
+          This issue closes itself once a supported kernel is back.
+          EOF
+          )
+          if [ -n "$existing" ]; then
+            # Only speak up when the kernel version moves, not every day.
+            if ! gh issue view "$existing" --json title --jq .title | grep -qF "$kernel"; then
+              gh issue edit "$existing" --title "$title_prefix base image kernel $kernel is not yet supported"
+              gh issue comment "$existing" --body "Base image kernel is now \`$kernel\`; still outside the supported series (\`$series\`)."
+            fi
+          else
+            gh issue create --title "$title_prefix base image kernel $kernel is not yet supported" --body "$body"
+          fi
+          echo "::warning::Base image kernel $kernel is outside the supported series ($series)"
