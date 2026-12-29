@@ -1,0 +1,8 @@
+# Claude Code CLI (official). https://code.claude.com/docs/en/setup
+# Key: Anthropic Claude Code Release Signing, 31DD DE24 DDFA B679 F42D 7BD2 BAA9 29FF 1A7E CACE
+[claude-code]
+name=Claude Code
+baseurl=https://downloads.claude.ai/claude-code/rpm/stable
+enabled=1
+gpgcheck=1
+gpgkey=https://downloads.claude.ai/keys/claude-code.asc
