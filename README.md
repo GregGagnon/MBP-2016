@@ -19,6 +19,32 @@ fixes this machine needs, so updates are just `bootc upgrade` with no DKMS, akmo
 > [known issues and safety rules](https://github.com/rcarmo/fedora-silverblue-macbook/blob/main/docs/KNOWN-ISSUES.md)
 > before installing. Never play audio straight to `hw:0,0`; use PipeWire at low volume.
 
+## Software
+
+| App | Source |
+|---|---|
+| Claude Code CLI (`claude`) | Anthropic's dnf repo (`files/dnf/claude-code.repo`) |
+| Claude Desktop | Anthropic's official Linux beta `.deb`, verified and unpacked by `install-claude-desktop.sh` (Fedora isn't officially supported yet) |
+| ChatGPT desktop | OpenAI's dnf repo (`files/dnf/chatgpt.repo`; key vendored in `files/system/etc/pki/rpm-gpg/`) |
+| Codex CLI (`codex`) | Latest GitHub release, `install-release-tools.sh` |
+| Ghostty | COPR `scottames/ghostty` |
+| Rex | Superlogical's dnf repo (`files/dnf/rex.repo`) |
+| Google Chrome + **Apple Music** app | Google's dnf repo; `Apple Music` launcher opens music.apple.com in Chrome app mode |
+| Quarto | Latest GitHub release into `/usr/lib/quarto`, `install-release-tools.sh` |
+| R, Neovim, Emacs, btop | Fedora |
+| GitHub CLI (`gh`) | GitHub's dnf repo |
+| LibreOffice | Flathub (installed on first boot) |
+
+Apps from repos and releases update with each image build, not in-app; run `sudo bootc upgrade`.
+
+Per-user steps after installing:
+- **Rex:** run `rex server install` once to start your server at boot (it enables the user
+  socket and lingering).
+- **Apple Music:** sign in once in the app window. If playback stops at 30-second
+  previews, check `chrome://components` → Widevine.
+- **R packages** install into your home library (`~/R`); compilers are in the image.
+- **Claude Desktop Cowork** (the VM-based mode) needs QEMU, which isn't in the image.
+
 ## Where the hardware support comes from
 
 The drivers and configuration are vendored from

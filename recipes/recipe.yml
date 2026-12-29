@@ -23,6 +23,13 @@ modules:
     repos:
       copr:
         - atim/starship
+        - scottames/ghostty # recommended by ghostty.org; not in Fedora's repos
+      files:
+        - claude-code.repo   # files/dnf/: official Anthropic repo
+        - chatgpt.repo       # files/dnf/: official OpenAI repo (key vendored)
+        - google-chrome.repo # files/dnf/: official Google repo
+        - rex.repo           # files/dnf/: official Superlogical repo
+        - https://cli.github.com/packages/rpm/gh-cli.repo # newer gh than Fedora's
     install:
       packages:
         - micro
@@ -31,6 +38,27 @@ modules:
         - pciutils
         - usbutils
         - iw
+        # Terminal and editors
+        - ghostty
+        - btop
+        - neovim
+        - emacs
+        # R; the R meta-package pulls R-devel and compilers, for CRAN packages.
+        # (Quarto is installed by install-release-tools.sh.)
+        - R
+        # GitHub CLI
+        - gh
+        # AI tools (Claude Desktop and Codex CLI come from scripts below)
+        - claude-code
+        - chatgpt
+        # Claude Desktop runtime helpers (its .deb Recommends; tray icon support)
+        - bubblewrap
+        - socat
+        - libayatana-appindicator-gtk3
+        # Browser for the Apple Music web app (Widevine included)
+        - google-chrome-stable
+        # Rex terminal server (each user then runs `rex server install`)
+        - rex
     remove:
       packages:
         # example: removing firefox (in favor of the flatpak)
@@ -45,6 +73,13 @@ modules:
     scripts:
       - install-macbook-config.sh
       - build-macbook-kmods.sh
+
+  # Apps without an RPM repo, and /var fix-ups for packaged apps.
+  - type: script
+    scripts:
+      - install-claude-desktop.sh  # official .deb, signature-verified, unpacked into /usr
+      - install-release-tools.sh   # Codex CLI and Quarto, latest GitHub releases
+      - var-to-tmpfiles.sh         # recreate package-owned /var dirs at boot
 
   - type: systemd
     system:
@@ -68,6 +103,7 @@ modules:
         install: # system flatpaks we want all users to have and not remove
           - org.mozilla.firefox
           - org.gnome.Loupe
+          - org.libreoffice.LibreOffice
       - scope: user # Also add Flathub user repo, but no user packages
 
   # Regenerate the initramfs with the Touch Bar, audio and Wi-Fi drivers and
