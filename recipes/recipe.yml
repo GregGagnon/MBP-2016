@@ -9,6 +9,8 @@ description: Fedora Silverblue for the 2016 MacBookPro13,2 (T1) with Touch Bar, 
 base-image: ghcr.io/ublue-os/silverblue-main
 # Pinned to Fedora 45: the vendored drivers are validated on its 7.3 kernel.
 # Move to a new release only after files/upstream/rcarmo supports its kernel.
+# Normally the release's moving tag ("45"). The kernel watch may propose a dated
+# build ("45-YYYYMMDD") while the moving tag carries an unsupported kernel.
 image-version: 45
 
 # module configuration, executed in order
@@ -48,6 +50,8 @@ modules:
         - R
         # GitHub CLI
         - gh
+        # Dotfiles manager: user settings live in $HOME, outside the image (see README)
+        - chezmoi
         # AI tools (Claude Desktop and Codex CLI come from scripts below)
         - claude-code
         - chatgpt
@@ -78,7 +82,7 @@ modules:
   - type: script
     scripts:
       - install-claude-desktop.sh  # official .deb, signature-verified, unpacked into /usr
-      - install-release-tools.sh   # Codex CLI and Quarto, latest GitHub releases
+      - install-release-tools.sh   # Codex CLI and Quarto, pinned in files/local/release-tools.lock
       - var-to-tmpfiles.sh         # recreate package-owned /var dirs at boot
 
   - type: systemd
