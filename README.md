@@ -26,18 +26,33 @@ fixes this machine needs, so updates are just `bootc upgrade` with no DKMS, akmo
 | Claude Code CLI (`claude`) | Anthropic's dnf repo (`files/dnf/claude-code.repo`) |
 | Claude Desktop | Anthropic's official Linux beta `.deb`, verified and unpacked by `install-claude-desktop.sh` (Fedora isn't officially supported yet) |
 | ChatGPT desktop | OpenAI's dnf repo (`files/dnf/chatgpt.repo`; key vendored in `files/system/etc/pki/rpm-gpg/`) |
-| Codex CLI (`codex`) | Latest GitHub release, `install-release-tools.sh` |
+| Codex CLI (`codex`) | GitHub release pinned in `files/local/release-tools.lock`, `install-release-tools.sh` |
 | Ghostty | COPR `scottames/ghostty` |
 | Rex | Superlogical's dnf repo (`files/dnf/rex.repo`) |
 | Google Chrome + **Apple Music** app | Google's dnf repo; `Apple Music` launcher opens music.apple.com in Chrome app mode |
-| Quarto | Latest GitHub release into `/usr/lib/quarto`, `install-release-tools.sh` |
+| Quarto | GitHub release pinned in `files/local/release-tools.lock`, into `/usr/lib/quarto` |
 | R, Neovim, Emacs, btop | Fedora |
 | GitHub CLI (`gh`) | GitHub's dnf repo |
+| chezmoi | Fedora; applies your dotfiles (see below) |
 | LibreOffice | Flathub (installed on first boot) |
 
-Apps from repos and releases update with each image build, not in-app; run `sudo bootc upgrade`.
+Apps update with the image, not in-app; run `sudo bootc upgrade`. Packages from dnf
+repositories (and Claude Desktop, from Anthropic's signed apt repository) are taken at
+their newest version on each daily build. Codex and Quarto are release archives with no
+signed repository, so they are pinned by tag and SHA-256 and move only when the
+`release-tools` pull request is merged (see [Staying up to date](#staying-up-to-date)).
 
 Per-user steps after installing:
+- **Dotfiles:** the image carries the programs; their settings live in your home folder,
+  which no image update touches. Apply them from your chezmoi repository (a private one
+  needs the `gh` sign-in first):
+  ```
+  gh auth login --hostname github.com --git-protocol https --web
+  chezmoi init <github-user>/dotfiles
+  chezmoi diff     # review what would change
+  chezmoi apply
+  ```
+  Later: `chezmoi update`.
 - **Rex:** run `rex server install` once to start your server at boot (it enables the user
   socket and lingering).
 - **Apple Music:** sign in once in the app window. If playback stops at 30-second
@@ -60,24 +75,46 @@ files/upstream/rcarmo/        pristine copy, pinned in UPSTREAM (never edited by
   packaging/*.spec, tarballs/ kmod specs + exact Source0 tarballs
   rebuild-kit/files/          config, NVRAM, helper scripts
 files/scripts/
-  install-macbook-config.sh   installs the kit; /usr/local -> /usr; fixed Wi-Fi MAC
+  install-macbook-config.sh   installs the kit; /usr/local -> /usr, /etc -> /usr/lib; fixed Wi-Fi MAC
   build-macbook-kmods.sh      rpmbuilds the specs for the image kernel, installs, verifies
   lib/supported-kernels.sh    reads the kernel series the audio spec accepts
+  install-release-tools.sh    Codex and Quarto, at the pinned tag and checksum
 files/local/wifi-macaddr      this image's locally administered Wi-Fi MAC
+files/local/release-tools.lock  pinned release tags + SHA-256 (written by the script below)
 files/system/                 local additions (applespi in the initramfs)
 scripts/sync-upstream.sh      re-vendor upstream (used by CI, or by hand)
 scripts/base-image-kernel.sh  kernel version of the base image, from the registry
+scripts/supported-base-tag.sh newest base image tag whose kernel the audio driver accepts
+scripts/update-release-tools.sh  re-pin the release archives to the latest releases
+scripts/ci-propose.sh         CI helper: open/update a pull request and start its test build
 ```
 
 Differences from upstream's manual install: helpers live in `/usr/sbin` (on Atomic,
-`/usr/local` is in `/var` and image updates never reach it); the drivers are built as
+`/usr/local` is in `/var` and image updates never reach it); units, udev rules,
+modprobe, dracut, logind, sleep, NetworkManager dispatcher and TuneD profile files live
+in their `/usr/lib` vendor directories instead of `/etc` (see below); the drivers are built as
 kernel-specific kmods at image build time instead of akmods on the laptop; kernel
 arguments come from `bootc` kargs.d; the Wi-Fi NVRAM uses one fixed MAC instead of a
 random one per install.
 
+### Changing a setting on the laptop
+
+Everything under `/usr` belongs to the image and is replaced on every update. `/etc`
+belongs to the laptop: it is merged on update, and a file you have edited there keeps
+your version from then on, ignoring whatever later images ship. So the image keeps its
+own configuration out of `/etc` wherever it can. To override one of its files, create a
+file with the same name in the matching `/etc` directory (for example
+`/etc/udev/rules.d/71-macbook-touchbar-idle.rules`, or a drop-in under
+`/etc/systemd/system/<unit>.d/`). `sudo ostree admin config-diff` lists everything in
+`/etc` that differs from the image, which is the full list of local changes. Four kit
+files still live in `/etc` because nothing reads them from `/usr`: `tuned/ppd.conf`, the
+UPower drop-in, the dconf defaults and the Wi-Fi NVRAM.
+
 ## Staying up to date
 
-Two automated checks run daily (`.github/workflows/upstream-watch.yml`), before the 06:00 UTC build:
+Three automated checks run daily (`.github/workflows/upstream-watch.yml`), before the
+06:00 UTC build. Each opens a pull request with a test build; nothing they find reaches
+`:latest` until you merge it.
 
 - **Upstream sync.** Re-vendors upstream. When anything the image uses changes, it
   opens (or updates) a pull request from the `upstream-sync` branch with the upstream
@@ -91,9 +128,21 @@ Two automated checks run daily (`.github/workflows/upstream-watch.yml`), before 
   this and closes it once a supported kernel is back. When upstream adds 7.4 support,
   the sync PR arrives and the series shown in the PR changes.
 
-To sync by hand: `scripts/sync-upstream.sh [ref]`, then review `git diff`.
+  A frozen `:latest` also stops app and security updates, so the watch offers a way to
+  keep building: a `kernel-pin` pull request that sets `image-version` to the newest
+  dated base build (`45-YYYYMMDD`) whose kernel is still supported. Merged, daily builds
+  resume with current apps on that frozen Fedora base; the base itself gets no updates
+  while pinned. Once the moving `45` tag has a supported kernel again, the same branch
+  proposes removing the pin.
+- **Release tools.** Compares `files/local/release-tools.lock` with the latest Codex
+  and Quarto releases and opens a `release-tools` pull request with the new tags and
+  checksums. Builds download exactly what the lock names and fail on a checksum
+  mismatch. By hand: `scripts/update-release-tools.sh`, then review `git diff`.
 
-**One-time repo setting:** the sync job needs permission to open pull requests:
+To sync by hand: `scripts/sync-upstream.sh [ref]`, then review `git diff`. To run one
+check now: Actions → upstream-watch → Run workflow, and choose it under *Run one job only*.
+
+**One-time repo setting:** these jobs need permission to open pull requests:
 Settings → Actions → General → Workflow permissions → tick *Allow GitHub Actions to
 create and approve pull requests*.
 

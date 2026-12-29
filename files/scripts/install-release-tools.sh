@@ -1,38 +1,56 @@
 #!/usr/bin/env bash
 # Install tools that ship as GitHub release archives rather than RPM repos.
-# Each build takes the latest stable release, so the daily image tracks them.
 #   - OpenAI Codex CLI -> /usr/bin/codex  (static musl binary)
 #   - Quarto           -> /usr/lib/quarto, /usr/bin/quarto. Quarto's own RPM
 #     installs into /opt and symlinks into /usr/local and ~/bin, which do not
 #     survive on Fedora Atomic, so the tarball is used instead.
+#
+# The release tag and the archive's SHA-256 are pinned in
+# files/local/release-tools.lock. A build never takes "latest": a new release
+# reaches the image only through a reviewed change to that file (see
+# scripts/update-release-tools.sh), and a tampered or truncated download fails
+# the build instead of being installed.
 set -euo pipefail
 
+FILES=$(cd "$(dirname "$0")/.." && pwd)
+LOCK="$FILES/local/release-tools.lock"
 WORK=/tmp/release-tools
 mkdir -p "$WORK"
 cd "$WORK"
 
-fetch() { curl -fsSL --retry 3 -o "$2" "$1"; }
+# Value of a key in the lock file; the build stops if it is missing.
+pinned() {
+  local value
+  value=$(sed -n "s/^$1=//p" "$LOCK")
+  [[ -n $value ]] || { echo "$1 is not set in files/local/release-tools.lock; run scripts/update-release-tools.sh" >&2; exit 1; }
+  echo "$value"
+}
 
-# Tag of a repository's latest non-prerelease release, from the /releases/latest
-# redirect (no API call, so no rate limit on shared CI runners).
-latest_tag() {
-  curl -fsSIL --retry 3 -o /dev/null -w '%{url_effective}' "https://github.com/$1/releases/latest" \
-    | sed -n 's#.*/releases/tag/##p'
+# fetch_verified URL FILE SHA256
+fetch_verified() {
+  curl -fsSL --retry 3 -o "$2" "$1"
+  echo "$3  $2" | sha256sum -c --quiet \
+    || { echo "checksum mismatch for $1 (expected $3)" >&2; exit 1; }
 }
 
 # --- Codex CLI ---------------------------------------------------------------------
-codex_tag=$(latest_tag openai/codex)
-[[ -n $codex_tag ]] || { echo "could not resolve latest Codex release" >&2; exit 1; }
-fetch "https://github.com/openai/codex/releases/download/$codex_tag/codex-x86_64-unknown-linux-musl.tar.gz" codex.tar.gz
+codex_tag=$(pinned codex_tag)
+codex_sha256=$(pinned codex_sha256)
+fetch_verified \
+  "https://github.com/openai/codex/releases/download/$codex_tag/codex-x86_64-unknown-linux-musl.tar.gz" \
+  codex.tar.gz "$codex_sha256"
 tar -xzf codex.tar.gz
 install -Dm755 codex-x86_64-unknown-linux-musl /usr/bin/codex
 echo "Installed Codex CLI $codex_tag: $(/usr/bin/codex --version 2>/dev/null || echo '?')"
 
 # --- Quarto ------------------------------------------------------------------------
-quarto_tag=$(latest_tag quarto-dev/quarto-cli)        # v1.11.10
+quarto_tag=$(pinned quarto_tag)                        # v1.11.10
+quarto_sha256=$(pinned quarto_sha256)
 qv=${quarto_tag#v}
 [[ $qv =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "unexpected Quarto tag: $quarto_tag" >&2; exit 1; }
-fetch "https://github.com/quarto-dev/quarto-cli/releases/download/$quarto_tag/quarto-$qv-linux-amd64.tar.gz" quarto.tar.gz
+fetch_verified \
+  "https://github.com/quarto-dev/quarto-cli/releases/download/$quarto_tag/quarto-$qv-linux-amd64.tar.gz" \
+  quarto.tar.gz "$quarto_sha256"
 mkdir quarto
 tar -xzf quarto.tar.gz -C quarto --strip-components=1
 [[ -x quarto/bin/quarto ]] || { echo "unexpected Quarto archive layout" >&2; exit 1; }
