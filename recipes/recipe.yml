@@ -3,11 +3,13 @@
 # image will be published to ghcr.io/<user>/<name>
 name: mbp-2016
 # description will be included in the image's metadata
-description: This is my personal OS image.
+description: Fedora Silverblue for the 2016 MacBookPro13,2 (T1) with Touch Bar, audio, Wi-Fi and sleep fixes.
 
 # the base image to build on top of (FROM) and the version tag to use
 base-image: ghcr.io/ublue-os/silverblue-main
-image-version: latest # You can pin to a specific version of Fedora as well
+# Pinned to Fedora 45: the vendored drivers are validated on its 7.3 kernel.
+# Move to a new release only after files/upstream/rcarmo supports its kernel.
+image-version: 45
 
 # module configuration, executed in order
 # you can include multiple instances of the same module
@@ -25,12 +27,38 @@ modules:
       packages:
         - micro
         - starship
+        # Used by the MacBook helper scripts (setpci) and for diagnostics.
+        - pciutils
+        - usbutils
+        - iw
     remove:
       packages:
         # example: removing firefox (in favor of the flatpak)
         # "firefox" is the main package, "firefox-langpacks" is a dependency
         - firefox
         - firefox-langpacks # also remove firefox dependency (not required for all packages, this is a special case)
+
+  # MacBookPro13,2 hardware support, from files/upstream/rcarmo (see README).
+  # Config goes first: its dracut and modprobe files must exist before the
+  # initramfs is regenerated at the end.
+  - type: script
+    scripts:
+      - install-macbook-config.sh
+      - build-macbook-kmods.sh
+
+  - type: systemd
+    system:
+      enabled:
+        - macbook-usbc-runtime.service # keep Alpine Ridge USB-C hotplug detection working
+        - macbook-fan-floor.service    # stepped SMC minimum fan speed
+
+  - type: kargs
+    arch: x86_64
+    kargs:
+      # Lets brcmfmac reload the board NVRAM after resume, not just at boot.
+      - firmware_class.path=/etc/firmware/macbook-wifi
+      # Disable Broadcom firmware-initiated roaming (also set in modprobe.d).
+      - brcmfmac.roamoff=1
 
   - type: default-flatpaks
     configurations:
@@ -41,5 +69,9 @@ modules:
           - org.mozilla.firefox
           - org.gnome.Loupe
       - scope: user # Also add Flathub user repo, but no user packages
+
+  # Regenerate the initramfs with the Touch Bar, audio and Wi-Fi drivers and
+  # the Wi-Fi NVRAM (dracut.conf.d from the kit and the kmod packages).
+  - type: initramfs
 
   - type: signing # this sets up the proper policy & signing files for signed images to work fully
