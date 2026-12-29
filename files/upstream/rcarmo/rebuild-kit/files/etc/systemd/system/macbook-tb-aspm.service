@@ -1,0 +1,15 @@
+[Unit]
+Description=ASPM L1 on internal MacBookPro13,2 Alpine Ridge Thunderbolt links (Power Saver only)
+# Started/stopped by the TuneD macbook-powersave profile ([service] plugin);
+# intentionally static (no [Install]) so it is never active outside Power Saver.
+# No After=multi-user.target / macbook-usbc-runtime.service: tuned.service is
+# ordered before both and starts this unit synchronously, which would deadlock.
+
+# watch: apply L1, then re-check every 60 s and restore it if something cleared it
+# (seen once overnight on 2026-12-06/07, cause unknown; cost ~2.5 W).
+
+[Service]
+Type=simple
+ExecCondition=/usr/bin/grep -qx MacBookPro13,2 /sys/class/dmi/id/product_name
+ExecStart=/usr/local/sbin/macbook-tb-aspm watch
+ExecStopPost=/usr/local/sbin/macbook-tb-aspm disable
