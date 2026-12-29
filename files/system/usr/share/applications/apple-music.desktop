@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Apple Music
+Comment=music.apple.com in its own window (Google Chrome app mode, with Widevine)
+Exec=/usr/bin/google-chrome-stable --app=https://music.apple.com
+Icon=audio-x-generic
+Categories=AudioVideo;Audio;Player;
+StartupNotify=true
+StartupWMClass=chrome-music.apple.com__-Default
