@@ -73,10 +73,31 @@ create and approve pull requests*.
 
 ## Installation
 
+### What "switching" means
+
+Fedora Silverblue is image-based. The whole operating system (`/usr`, the kernel,
+drivers) comes from one container image in a registry, and `bootc` manages which image
+the system follows. A fresh install follows Fedora's stock image. Switching points it at
+this one instead: stock Silverblue 45 plus the MacBook drivers and fixes.
+
+- `bootc switch` downloads the image and adds it as a new boot entry next to the current
+  system. Nothing changes until you reboot.
+- Your home folder, user account, Flatpak apps and settings in `/etc` carry over; only
+  the OS underneath is replaced.
+- The previous system stays available: pick it from the boot menu, or run
+  `sudo bootc rollback`.
+- You switch twice because a fresh install doesn't yet trust this image's signing key.
+  The first switch installs the image (and that key) unchecked; the second
+  (`--enforce-container-sigpolicy`) makes every later update verify the signature.
+- After that, `sudo bootc upgrade` (or automatic updates) pulls the newest build: the
+  daily rebuilds and any merged upstream-sync PRs.
+
+### Steps
+
 1. Install **Fedora Silverblue 45** normally. Keep Apple's partitions (EFI p1, macOS/T1
    recovery p2) untouched. Stock Wi-Fi may only work on 2.4 GHz or not at all before the
    image is applied, so have a USB Ethernet adapter or phone tethering ready.
-2. Switch to this image, first unsigned (to get the signing policy), then signed. Use
+2. Switch to this image (see above), first unsigned (to get the signing policy), then signed. Use
    `bootc`, not `rpm-ostree rebase`: only `bootc` applies the image's kernel arguments.
    ```
    sudo bootc switch ghcr.io/greggagnon/mbp-2016:latest
