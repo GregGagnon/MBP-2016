@@ -2,7 +2,7 @@
 # Each build downloads exactly this tag and refuses an archive whose SHA-256
 # differs. Written by scripts/update-release-tools.sh (the daily upstream-watch
 # workflow proposes new releases as a pull request); do not edit by hand.
-codex_tag=
-codex_sha256=
-quarto_tag=
-quarto_sha256=
+codex_tag=rust-v0.180.0
+codex_sha256=5e71d014a798f154f0bf569f7b3b580b6506ddc3981fadbe8c7947c9bb8ea008
+quarto_tag=v1.11.10
+quarto_sha256=23e95cb200c729f2b3b73269da21cc6e01e8c267c072bb5a19c1977b87bf591c
