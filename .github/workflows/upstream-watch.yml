@@ -4,8 +4,15 @@ name: upstream-watch
 #             open/update the "upstream-sync" pull request and start a test
 #             build of that branch (published as :br-upstream-sync-45).
 #  2. kernel: check the base image's kernel against the kernel series the
-#             vendored audio driver accepts, and keep one tracking issue open
-#             while it is unsupported (the daily build fails on purpose then).
+#             vendored audio driver accepts. While it is unsupported, keep one
+#             tracking issue open and propose pinning the base image to its
+#             newest build with a supported kernel ("kernel-pin" pull request),
+#             so the rest of the image keeps updating. Propose the unpin once
+#             the moving tag is supported again.
+#  3. tools:  re-pin the release archives in files/local/release-tools.lock
+#             (Codex CLI, Quarto) and propose new releases as the
+#             "release-tools" pull request.
+# Every proposal gets a test build, published as :br-<branch>-45.
 on:
   schedule:
     - cron: "30 4 * * *"
@@ -15,6 +22,11 @@ on:
         description: Upstream ref to vendor (commit, tag or branch)
         required: false
         default: main
+      only:
+        description: Run one job only
+        type: choice
+        options: [all, sync, kernel, tools]
+        default: all
 
 permissions: {}
 
@@ -28,6 +40,7 @@ env:
 
 jobs:
   sync:
+    if: github.event_name != 'workflow_dispatch' || inputs.only == 'all' || inputs.only == 'sync'
     runs-on: ubuntu-latest
     permissions:
       contents: write      # push the sync branch
@@ -143,9 +156,12 @@ jobs:
         run: gh workflow run build.yml --ref "$SYNC_BRANCH"
 
   kernel:
+    if: github.event_name != 'workflow_dispatch' || inputs.only == 'all' || inputs.only == 'kernel'
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: write      # push the kernel-pin branch
+      pull-requests: write # open/update the PR
+      actions: write       # dispatch the test build
       issues: write
     steps:
       - uses: actions/checkout@v4
@@ -154,10 +170,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          kernel=$(scripts/base-image-kernel.sh)
           series=$(files/scripts/lib/supported-kernels.sh)
           base=$(sed -nE 's/^base-image: *([^ #]+).*/\1/p' recipes/recipe.yml)
-          version=$(sed -nE 's/^image-version: *([^ #]+).*/\1/p' recipes/recipe.yml)
+          pinned=$(sed -nE 's/^image-version: *([^ #]+).*/\1/p' recipes/recipe.yml)
+          # Watch the release's moving tag (45), also while the recipe is
+          # pinned to a dated build of it (45-YYYYMMDD).
+          version=${pinned%%-*}
+          kernel=$(scripts/base-image-kernel.sh "$version")
           title_prefix="Kernel watch:"
           existing=$(gh issue list --state open --search "\"$title_prefix\" in:title" --json number --jq '.[0].number // empty')
 
@@ -177,11 +196,11 @@ jobs:
           fi
 
           body=$(cat <<EOF
-          The base image \`$base:$version\` now ships kernel **\`$kernel\`**. The vendored CS8409 audio driver only accepts kernel series \`$series\`, so the daily image build fails on purpose and \`:latest\` stays on the last good image. Nothing breaks on the laptop; it just stops receiving updates.
+          The base image \`$base:$version\` now ships kernel **\`$kernel\`**. The vendored CS8409 audio driver only accepts kernel series \`$series\`, so an image built on it fails on purpose and \`:latest\` stays on the last good image. Nothing breaks on the laptop; it just stops receiving updates.
 
           Options:
-          - **Wait** for [upstream](https://github.com/$UPSTREAM_REPO) to review the new kernel series. The \`upstream-watch\` workflow opens a PR as soon as it lands.
-          - **Pin** an older base image build in \`recipes/recipe.yml\` (for example a dated \`image-version\` tag) to keep getting other updates in the meantime.
+          - **Pin.** The \`upstream-watch\` workflow opens a \`kernel-pin\` pull request that builds on the newest \`$base\` build with a supported kernel. Merging it keeps app updates flowing (Chrome, Claude, ChatGPT and the other packages this image adds); the Fedora base underneath stays at that build's date until the pin is lifted.
+          - **Wait** for [upstream](https://github.com/$UPSTREAM_REPO) to review the new kernel series. The workflow opens a PR as soon as it lands, and proposes removing the pin once \`$base:$version\` is supported again.
 
           This issue closes itself once a supported kernel is back.
           EOF
@@ -196,3 +215,80 @@ jobs:
             gh issue create --title "$title_prefix base image kernel $kernel is not yet supported" --body "$body"
           fi
           echo "::warning::Base image kernel $kernel is outside the supported series ($series)"
+
+      # Keep the recipe on the best buildable base: the moving tag while its
+      # kernel is supported, else the newest dated build that still is.
+      - name: Propose base image pin or unpin
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          base=$(sed -nE 's/^base-image: *([^ #]+).*/\1/p' recipes/recipe.yml)
+          current=$(sed -nE 's/^image-version: *([^ #]+).*/\1/p' recipes/recipe.yml)
+          series=$(files/scripts/lib/supported-kernels.sh)
+          rc=0
+          desired=$(scripts/supported-base-tag.sh) || rc=$?
+          if [ "$rc" -eq 3 ]; then
+            echo "::warning::No dated $base build with a supported kernel is left; nothing to pin."
+            exit 0
+          fi
+          [ "$rc" -eq 0 ] || exit "$rc"
+          echo "Recipe builds on \`$base:$current\`; best buildable tag: \`$desired\`." >> "$GITHUB_STEP_SUMMARY"
+          [ "$desired" != "$current" ] || exit 0
+
+          kernel=$(scripts/base-image-kernel.sh "$desired")
+          sed -i -E "s/^(image-version: *)[^ #]+/\\1$desired/" recipes/recipe.yml
+          if [ "$desired" = "${current%%-*}" ]; then
+            title="Unpin base image: $base:$desired is supported again"
+            {
+              echo "\`$base:$desired\` now ships kernel \`$kernel\`, within the supported series (\`$series\`). This returns the recipe from \`$current\` to the moving tag, so the Fedora base updates daily again."
+            } > "$RUNNER_TEMP/pr-body.md"
+          else
+            title="Pin base image to $desired (kernel $kernel)"
+            {
+              echo "The moving tag \`$base:${current%%-*}\` has a kernel outside the supported series (\`$series\`), so builds on it fail on purpose. \`$desired\` is the newest build whose kernel (\`$kernel\`) is still supported."
+              echo
+              echo "Merging keeps the image building: packages this image adds from its own repositories keep updating. The Fedora base underneath stays at this build until the pin is lifted, so it gets no base security updates in the meantime. A pull request removing the pin is opened automatically once the moving tag is supported again."
+            } > "$RUNNER_TEMP/pr-body.md"
+          fi
+          {
+            echo
+            echo "### Before merging"
+            echo "- [ ] The test build of this branch passed (Actions → bluebuild, branch \`kernel-pin\`)."
+          } >> "$RUNNER_TEMP/pr-body.md"
+          scripts/ci-propose.sh kernel-pin "$title" "$RUNNER_TEMP/pr-body.md" recipes/recipe.yml
+
+  tools:
+    if: github.event_name != 'workflow_dispatch' || inputs.only == 'all' || inputs.only == 'tools'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write      # push the release-tools branch
+      pull-requests: write # open/update the PR
+      actions: write       # dispatch the test build
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Re-pin release archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          lock=files/local/release-tools.lock
+          value() { { git show "HEAD:$lock" 2>/dev/null || true; } | sed -n "s/^$1=//p"; }
+          old_codex=$(value codex_tag)
+          old_quarto=$(value quarto_tag)
+          scripts/update-release-tools.sh
+          new_codex=$(sed -n 's/^codex_tag=//p' "$lock")
+          new_quarto=$(sed -n 's/^quarto_tag=//p' "$lock")
+          {
+            echo "Pins the release archives the image installs to these tags, with the SHA-256 of each archive. The build downloads exactly these and refuses anything else."
+            echo
+            echo "| Tool | Was | Now |"
+            echo "|---|---|---|"
+            echo "| Codex CLI | \`${old_codex:-none}\` | [\`$new_codex\`](https://github.com/openai/codex/releases/tag/$new_codex) |"
+            echo "| Quarto | \`${old_quarto:-none}\` | [\`$new_quarto\`](https://github.com/quarto-dev/quarto-cli/releases/tag/$new_quarto) |"
+            echo
+            echo "### Before merging"
+            echo "- [ ] The test build of this branch passed (Actions → bluebuild, branch \`release-tools\`)."
+            echo "- [ ] Skim the release notes linked above."
+          } > "$RUNNER_TEMP/pr-body.md"
+          scripts/ci-propose.sh release-tools "Update release tools: Codex $new_codex, Quarto $new_quarto" \
+            "$RUNNER_TEMP/pr-body.md" "$lock"

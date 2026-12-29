@@ -2,14 +2,20 @@
 # Install the upstream MacBookPro13,2 configuration kit into the image.
 #
 # This is the image-build equivalent of upstream's rebuild-kit/install-files.sh,
-# with three deliberate adaptations for an atomic image:
+# with four deliberate adaptations for an atomic image:
 #   1. /usr/local/* goes to /usr/* instead. On Fedora Atomic /usr/local is a
 #      symlink into /var, so image updates never reach it. Every reference to
 #      /usr/local/ inside the kit's files is rewritten to match.
-#   2. The NVRAM's published placeholder MAC is replaced with this image's fixed
+#   2. Configuration the kit keeps in /etc goes to the matching vendor directory
+#      under /usr/lib wherever one is read (see kit_destination). /usr is
+#      replaced whole by every image update; /etc is merged with the laptop's
+#      own copy, and a file edited there keeps the local version forever and
+#      silently ignores later image updates. To override a vendor file on the
+#      laptop, put a file of the same name in the /etc directory.
+#   3. The NVRAM's published placeholder MAC is replaced with this image's fixed
 #      locally administered address (files/local/wifi-macaddr), instead of a
 #      random one generated per install.
-#   3. No runtime steps (restorecon, daemon-reload, reloads): the image build
+#   4. No runtime steps (restorecon, daemon-reload, reloads): the image build
 #      labels files, and services are enabled through the recipe.
 # The vendored copy in files/upstream/rcarmo is never modified.
 set -euo pipefail
@@ -22,21 +28,56 @@ PLACEHOLDER_MAC=00:90:4c:0d:f4:3e
 mac=$(tr -d '[:space:]' < "$FILES/local/wifi-macaddr")
 [[ $mac =~ ^[0-9a-f]{2}(:[0-9a-f]{2}){5}$ ]] || { echo "bad MAC in files/local/wifi-macaddr: $mac" >&2; exit 1; }
 
+# Print where a kit file (path relative to the kit root) is installed.
+# Returns 1 for a location this script has not been taught about.
+kit_destination() {
+  local rel=$1
+  case $rel in
+    usr/local/*)                       echo "/usr/${rel#usr/local/}" ;;
+    # Vendor directories: same file names, same precedence rules, image-owned.
+    etc/systemd/system/*)              echo "/usr/lib/systemd/system/${rel#etc/systemd/system/}" ;;
+    etc/systemd/logind.conf.d/*)       echo "/usr/lib/systemd/logind.conf.d/${rel#etc/systemd/logind.conf.d/}" ;;
+    etc/systemd/sleep.conf.d/*)        echo "/usr/lib/systemd/sleep.conf.d/${rel#etc/systemd/sleep.conf.d/}" ;;
+    etc/udev/rules.d/*)                echo "/usr/lib/udev/rules.d/${rel#etc/udev/rules.d/}" ;;
+    etc/modprobe.d/*)                  echo "/usr/lib/modprobe.d/${rel#etc/modprobe.d/}" ;;
+    etc/dracut.conf.d/*)               echo "/usr/lib/dracut/dracut.conf.d/${rel#etc/dracut.conf.d/}" ;;
+    etc/NetworkManager/dispatcher.d/*) echo "/usr/lib/NetworkManager/dispatcher.d/${rel#etc/NetworkManager/dispatcher.d/}" ;;
+    etc/tuned/profiles/*)              echo "/usr/lib/tuned/profiles/${rel#etc/tuned/profiles/}" ;;
+    # Stays in /etc, on purpose:
+    #   tuned/ppd.conf        tuned-ppd reads only this one path
+    #   UPower.conf.d         kept where upstream validated it
+    #   dconf/db/local.d      the system dconf database is built in /etc
+    #   firmware/macbook-wifi named by the firmware_class.path kernel argument
+    #                         and by the kit's dracut include
+    etc/tuned/ppd.conf | etc/UPower/UPower.conf.d/* | etc/dconf/db/local.d/* | etc/firmware/macbook-wifi/*)
+                                       echo "/$rel" ;;
+    *)                                 return 1 ;;
+  esac
+}
+
 cd "$KIT"
-count=0
+installed=() unknown=()
 while IFS= read -r -d '' f; do
   rel=${f#./}
-  case $rel in
-    usr/local/*) dst="/usr/${rel#usr/local/}" ;;
-    *)           dst="/$rel" ;;
-  esac
+  if ! dst=$(kit_destination "$rel"); then
+    unknown+=("$rel")
+    continue
+  fi
   install -D -m "$(stat -c %a "$f")" "$f" "$dst"
   # Rewrite /usr/local/ references in text files only.
   if grep -Iq . "$dst" && grep -q '/usr/local/' "$dst"; then
     sed -i 's#/usr/local/#/usr/#g' "$dst"
   fi
-  count=$((count + 1))
+  installed+=("$dst")
 done < <(find . -type f -print0 | sort -z)
+
+# A kit path with no rule is new upstream. Decide where it belongs (a /usr/lib
+# vendor directory if the consumer reads one, /etc otherwise) and add the rule.
+if (( ${#unknown[@]} )); then
+  printf 'upstream kit file with no install rule: %s\n' "${unknown[@]}" >&2
+  echo "add a line for it to kit_destination in files/scripts/install-macbook-config.sh" >&2
+  exit 1
+fi
 
 nvram="/$NVRAM_REL"
 grep -qx "macaddr=$PLACEHOLDER_MAC" "$nvram" \
@@ -47,12 +88,11 @@ sed -i "s/^macaddr=.*/macaddr=$mac/" "$nvram"
 dconf update
 
 # Nothing may still point at /usr/local.
-if grep -rIl '/usr/local/' /usr/sbin/macbook-* /usr/bin/lg-brightness \
-     /etc/systemd/system/macbook-* /etc/systemd/system/systemd-suspend.service.d \
-     /etc/udev/rules.d/*macbook* /etc/udev/rules.d/70-lg-ultrafine-brightness.rules \
-     /usr/share/applications/lg-brightness.desktop 2>/dev/null; then
+if grep -Il '/usr/local/' "${installed[@]}"; then
   echo "leftover /usr/local references (listed above)" >&2
   exit 1
 fi
 
-echo "Installed $count files from the upstream kit; Wi-Fi NVRAM macaddr=$mac"
+in_etc=0
+for dst in "${installed[@]}"; do [[ $dst == /etc/* ]] && in_etc=$((in_etc + 1)); done
+echo "Installed ${#installed[@]} files from the upstream kit ($in_etc in /etc, the rest under /usr); Wi-Fi NVRAM macaddr=$mac"
