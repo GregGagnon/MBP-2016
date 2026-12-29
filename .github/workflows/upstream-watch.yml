@@ -127,33 +127,17 @@ jobs:
           } > "$RUNNER_TEMP/pr-body.md"
           cat "$RUNNER_TEMP/pr-body.md" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Push branch and open or update PR
+      # Signed commit on the sync branch (the branch rules reject the unsigned
+      # commits and force pushes a plain `git push` from the runner would make),
+      # pull request, and a test build of the branch.
+      - name: Open or update PR and start test build
         if: steps.vendor.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           NEW: ${{ steps.vendor.outputs.new }}
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -B "$SYNC_BRANCH"
-          git add -A files/upstream
-          git commit -m "Vendor $UPSTREAM_REPO at ${NEW:0:7}"
-          git push --force origin "$SYNC_BRANCH"
-          title="Vendor upstream MacBook drivers/config at ${NEW:0:7}"
-          if gh pr view "$SYNC_BRANCH" --json state --jq .state 2>/dev/null | grep -qx OPEN; then
-            gh pr edit "$SYNC_BRANCH" --title "$title" --body-file "$RUNNER_TEMP/pr-body.md"
-          else
-            gh pr create --head "$SYNC_BRANCH" --base "${{ github.event.repository.default_branch }}" \
-              --title "$title" --body-file "$RUNNER_TEMP/pr-body.md"
-          fi
-
-      # Pushes and PRs made with GITHUB_TOKEN do not trigger other workflows,
-      # but workflow_dispatch does: start the image build for the branch.
-      - name: Start test build
-        if: steps.vendor.outputs.changed == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh workflow run build.yml --ref "$SYNC_BRANCH"
+          scripts/ci-propose.sh "$SYNC_BRANCH" "Vendor upstream MacBook drivers/config at ${NEW:0:7}" \
+            "$RUNNER_TEMP/pr-body.md" files/upstream
 
   kernel:
     if: github.event_name != 'workflow_dispatch' || inputs.only == 'all' || inputs.only == 'kernel'
