@@ -38,6 +38,8 @@ fixes this machine needs, so updates are just `bootc upgrade` with no DKMS, akmo
 | GitHub CLI (`gh`) | GitHub's dnf repo |
 | 1Password + `op` CLI | 1Password's RPM repo, through BlueBuild's `bling` module (fixed `onepassword` groups; `op-ssh-sign` signs git commits) |
 | chezmoi | Fedora; applies your dotfiles (see below) |
+| Tailscale, Syncthing | Fedora; `tailscaled` runs at boot, Syncthing in each user's session (see below) |
+| restic, direnv, duf, ncdu, hyperfine, fastfetch, strace, lm_sensors, nmap, iperf3, GNOME Tweaks, JetBrains Mono | Fedora |
 | LibreOffice | Flathub (installed on first boot) |
 
 Apps update with the image, not in-app; run `sudo bootc upgrade`. Packages from dnf
@@ -60,6 +62,11 @@ Per-user steps after installing:
 - **1Password:** sign in, then turn on Settings → Developer → *Use the SSH agent* and
   *Integrate with 1Password CLI*. Git signs commits with `/opt/1Password/op-ssh-sign`
   once the dotfiles are applied again after that file exists.
+- **Tailscale:** the daemon runs at boot but is signed out. Run `sudo tailscale up` once
+  and open the link it prints; `sudo tailscale set --operator=$USER` then lets you run
+  `tailscale` without `sudo`.
+- **Syncthing:** starts when you log in. Open <http://127.0.0.1:8384> to add devices and
+  folders; its settings live in `~/.local/state/syncthing`.
 - **Rex:** run `rex server install` once to start your server at boot (it enables the user
   socket and lingering).
 - **Apple Music:** sign in once in the app window. If playback stops at 30-second
