@@ -173,7 +173,7 @@ this one instead: stock Silverblue 45 plus the MacBook drivers and fixes.
 - You switch twice because a fresh install doesn't yet trust this image's signing key.
   The first switch installs the image (and that key) unchecked; the second
   (`--enforce-container-sigpolicy`) makes every later update verify the signature.
-- After that, `sudo bootc upgrade` (or automatic updates) pulls the newest build: the
+- After that, `sudo bootc upgrade` pulls the newest build: the
   daily rebuilds and any merged upstream-sync PRs.
 
 ### Steps
@@ -191,7 +191,10 @@ this one instead: stock Silverblue 45 plus the MacBook drivers and fixes.
    sudo bootc switch --enforce-container-sigpolicy ghcr.io/greggagnon/mbp-2016:latest
    systemctl reboot
    ```
-3. Updates: `sudo bootc upgrade` (or GNOME Software / automatic updates).
+3. Updates: `sudo bootc upgrade`. Automatic updates use `bootc` too
+   (`bootc-fetch-apply-updates.timer`): they stage the new image, which takes effect at the
+   next reboot. The base image's `rpm-ostree` updater is turned off, because `rpm-ostree`
+   skips the image's kernel arguments; don't update with `rpm-ostree upgrade`.
 
 The image always uses the Fedora version in `recipes/recipe.yml` (pinned to 45).
 

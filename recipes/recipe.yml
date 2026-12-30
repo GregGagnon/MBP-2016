@@ -121,6 +121,12 @@ modules:
       enabled:
         - macbook-usbc-runtime.service # keep Alpine Ridge USB-C hotplug detection working
         - macbook-fan-floor.service    # stepped SMC minimum fan speed
+        # Automatic updates through bootc; a drop-in in files/system makes it
+        # stage the image for the next reboot instead of rebooting by itself.
+        - bootc-fetch-apply-updates.timer
+      disabled:
+        # The base image's updater; rpm-ostree skips the image's kernel arguments.
+        - rpm-ostreed-automatic.timer
 
   - type: kargs
     arch: x86_64
