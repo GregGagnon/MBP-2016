@@ -257,11 +257,13 @@ jobs:
         run: |
           lock=files/local/release-tools.lock
           value() { { git show "HEAD:$lock" 2>/dev/null || true; } | sed -n "s/^$1=//p"; }
+          old_atuin=$(value atuin_tag)
           old_codex=$(value codex_tag)
           old_quarto=$(value quarto_tag)
           old_sesh=$(value sesh_tag)
           old_tealdeer=$(value tealdeer_tag)
           scripts/update-release-tools.sh
+          new_atuin=$(sed -n 's/^atuin_tag=//p' "$lock")
           new_codex=$(sed -n 's/^codex_tag=//p' "$lock")
           new_quarto=$(sed -n 's/^quarto_tag=//p' "$lock")
           new_sesh=$(sed -n 's/^sesh_tag=//p' "$lock")
@@ -271,6 +273,7 @@ jobs:
             echo
             echo "| Tool | Was | Now |"
             echo "|---|---|---|"
+            echo "| atuin | \`${old_atuin:-none}\` | [\`$new_atuin\`](https://github.com/atuinsh/atuin/releases/tag/$new_atuin) |"
             echo "| Codex CLI | \`${old_codex:-none}\` | [\`$new_codex\`](https://github.com/openai/codex/releases/tag/$new_codex) |"
             echo "| Quarto | \`${old_quarto:-none}\` | [\`$new_quarto\`](https://github.com/quarto-dev/quarto-cli/releases/tag/$new_quarto) |"
             echo "| sesh | \`${old_sesh:-none}\` | [\`$new_sesh\`](https://github.com/joshmedeski/sesh/releases/tag/$new_sesh) |"
@@ -280,5 +283,5 @@ jobs:
             echo "- [ ] The test build of this branch passed (Actions → bluebuild, branch \`release-tools\`)."
             echo "- [ ] Skim the release notes linked above."
           } > "$RUNNER_TEMP/pr-body.md"
-          scripts/ci-propose.sh release-tools "Update release tools: Codex $new_codex, Quarto $new_quarto, sesh $new_sesh, tealdeer $new_tealdeer" \
+          scripts/ci-propose.sh release-tools "Update release tools: atuin $new_atuin, Codex $new_codex, Quarto $new_quarto, sesh $new_sesh, tealdeer $new_tealdeer" \
             "$RUNNER_TEMP/pr-body.md" "$lock"
