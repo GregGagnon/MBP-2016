@@ -32,6 +32,7 @@ fixes this machine needs, so updates are just `bootc upgrade` with no DKMS, akmo
 | Google Chrome + **Apple Music** app | Google's dnf repo; `Apple Music` launcher opens music.apple.com in Chrome app mode |
 | Quarto | GitHub release pinned in `files/local/release-tools.lock`, into `/usr/lib/quarto` |
 | R, Neovim, Emacs, btop | Fedora |
+| Doom Emacs support: cmake, libtool, libvterm-devel (vterm), enchant2-devel (jinx), mu + mu4e (`maildir-utils`), mbsync (`isync`), msmtp, pandoc | Fedora; Doom itself and its config live in `$HOME` (see below) |
 | Shell tools: zsh (+ autosuggestions, syntax highlighting), tmux, fzf, ripgrep, fd, bat, eza, zoxide, thefuck (+ python3-setuptools), lazygit, uv, git-lfs | Fedora |
 | yazi, topgrade | COPRs `lihaohong/yazi`, `lilay/topgrade` |
 | atuin, sesh, tealdeer (`tldr`) | GitHub releases pinned in `files/local/release-tools.lock` |
@@ -62,6 +63,14 @@ Per-user steps after installing:
 - **1Password:** sign in, then turn on Settings → Developer → *Use the SSH agent* and
   *Integrate with 1Password CLI*. Git signs commits with `/opt/1Password/op-ssh-sign`
   once the dotfiles are applied again after that file exists.
+- **Doom Emacs:** the image has Emacs and the programs the config needs; Doom and the
+  config are in your home folder. After the dotfiles are applied (`~/.config/doom`):
+  ```
+  git clone --depth 1 https://github.com/doomemacs/doomemacs ~/.config/emacs
+  ~/.config/emacs/bin/doom install --no-env
+  ```
+  Mail needs `~/.mbsyncrc`, `~/.msmtprc` and a first `mu init`, which hold account
+  details and stay outside Git.
 - **Tailscale:** the daemon runs at boot but is signed out. Run `sudo tailscale up` once
   and open the link it prints; `sudo tailscale set --operator=$USER` then lets you run
   `tailscale` without `sudo`.
