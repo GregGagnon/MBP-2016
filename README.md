@@ -108,7 +108,9 @@ file with the same name in the matching `/etc` directory (for example
 `/etc/systemd/system/<unit>.d/`). `sudo ostree admin config-diff` lists everything in
 `/etc` that differs from the image, which is the full list of local changes. Four kit
 files still live in `/etc` because nothing reads them from `/usr`: `tuned/ppd.conf`, the
-UPower drop-in, the dconf defaults and the Wi-Fi NVRAM.
+UPower drop-in, the dconf defaults and the Wi-Fi NVRAM. The NVRAM also has a copy in
+`/usr/lib/firmware/brcm/`, so Wi-Fi finds it after sleep even on a laptop that is missing
+the `firmware_class.path` kernel argument.
 
 ## Staying up to date
 
@@ -209,6 +211,16 @@ USB-C data devices unplugged, and look for `PM: suspend entry (deep)` in `journa
   Touch Bar interface (this happened on the old Arch setup). The fix there was a
   modprobe.d file blocking `hid_sensor_hub` and `hid_sensor_als`; add it under
   `files/system/usr/lib/modprobe.d/` if it shows up here.
+- **Kernel arguments missing** (the first check under *After the first boot* prints
+  nothing): the laptop was switched with `rpm-ostree rebase`, which skips them, and
+  `bootc` only applies arguments that change between images, so later upgrades won't add
+  them. Add them once and reboot:
+  ```
+  sudo rpm-ostree kargs --append-if-missing=firmware_class.path=/etc/firmware/macbook-wifi --append-if-missing=brcmfmac.roamoff=1
+  ```
+- **5 GHz gone after sleep** (`iw phy | grep Band` shows one band): the Wi-Fi rebind on
+  wake found no NVRAM. Images from before the `/usr/lib/firmware` copy depend on the
+  `firmware_class.path` argument for this; see the entry above, or upgrade.
 - **Don't** live-unbind the iBridge, reload `snd_hda_codec_cs8409`, or rebind the HDA
   controller after sleep: see upstream's safety rules.
 - **No sound after an update:** check `modinfo -n snd_hda_codec_cs8409` points into `extra/`.
