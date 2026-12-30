@@ -174,6 +174,8 @@ this one instead: stock Silverblue 45 plus the MacBook drivers and fixes.
    image is applied, so have a USB Ethernet adapter or phone tethering ready.
 2. Switch to this image (see above), first unsigned (to get the signing policy), then signed. Use
    `bootc`, not `rpm-ostree rebase`: only `bootc` applies the image's kernel arguments.
+   Without them everything looks fine at first boot, then Wi-Fi comes back from its first
+   sleep with 2.4 GHz only (see [Troubleshooting](#troubleshooting)).
    ```
    sudo bootc switch ghcr.io/greggagnon/mbp-2016:latest
    systemctl reboot
@@ -198,6 +200,37 @@ Then check the Touch Bar (keys, Fn, blanks after 5 minutes idle), speakers at lo
 PipeWire volume, the microphone and Wi-Fi. Test suspend attended, on battery, with
 USB-C data devices unplugged, and look for `PM: suspend entry (deep)` in `journalctl -k`.
 
+## Test results
+
+One laptop (MacBookPro13,2, firmware 529.120.1.0.0), 2026-12-29, comparing a fresh
+Fedora Silverblue 45 install with this image on the same machine.
+
+| | Stock Silverblue 45 (kernel 7.2.11) | This image (kernel 7.3.10) |
+|---|---|---|
+| Keyboard, trackpad | Work | Work |
+| Touch Bar | Dark, so no Esc or function keys | Works |
+| Speakers | Silent | Work |
+| Microphone | No input | Works |
+| Headphone jack | Silent | Not tested |
+| Wi-Fi | 2.4 GHz only | 2.4 and 5 GHz, both still offered after sleep |
+| Bluetooth | Works | Controller starts; no device paired yet |
+| Camera | Works | Driver loads; not re-tested |
+| Screen and keyboard backlight | Work from the GNOME sliders | Not re-tested |
+| Sleep (lid closed) | Not tested | Sleeps and wakes |
+
+Notes:
+
+- On stock, the audio codec is detected (`CS8409`, subsystem ID `0x106b3600`) and the
+  devices appear in `aplay -l`, but nothing plays or records. The in-kernel driver has no
+  Apple amplifier setup.
+- On stock, `iw phy | grep Band` lists one band. The firmware offers 5 GHz only when it
+  is given the board NVRAM.
+- With the Touch Bar dark there is no Esc key. Until the image is applied,
+  `gsettings set org.gnome.desktop.input-sources xkb-options "['caps:escape']"` puts Esc
+  on Caps Lock.
+- After a wake the laptop may be connected on 2.4 GHz even though both bands are listed.
+  Roaming is off (`brcmfmac.roamoff=1`), so it stays on the band it joined.
+
 ## Troubleshooting
 
 - **Touch Bar boot hang:** at the bootloader, add both
@@ -209,6 +242,14 @@ USB-C data devices unplugged, and look for `PM: suspend entry (deep)` in `journa
   Touch Bar interface (this happened on the old Arch setup). The fix there was a
   modprobe.d file blocking `hid_sensor_hub` and `hid_sensor_als`; add it under
   `files/system/usr/lib/modprobe.d/` if it shows up here.
+- **5 GHz gone after sleep** (`iw phy | grep Band` lists one band): the kernel arguments
+  are missing, which the first check under *After the first boot* shows by printing
+  nothing. This happens when the laptop was switched with `rpm-ostree rebase`. `bootc`
+  only applies arguments that change between images, so later upgrades won't add them.
+  Add them once and reboot:
+  ```
+  sudo rpm-ostree kargs --append-if-missing=firmware_class.path=/etc/firmware/macbook-wifi --append-if-missing=brcmfmac.roamoff=1
+  ```
 - **Don't** live-unbind the iBridge, reload `snd_hda_codec_cs8409`, or rebind the HDA
   controller after sleep: see upstream's safety rules.
 - **No sound after an update:** check `modinfo -n snd_hda_codec_cs8409` points into `extra/`.
