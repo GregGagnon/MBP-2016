@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # Install tools that ship as GitHub release archives rather than RPM repos.
+#   - atuin            -> /usr/bin/atuin  (static musl binary). Fedora's package
+#     stays on 18.12, which Atuin Hub accounts can no longer sync with.
 #   - OpenAI Codex CLI -> /usr/bin/codex  (static musl binary)
 #   - Quarto           -> /usr/lib/quarto, /usr/bin/quarto. Quarto's own RPM
 #     installs into /opt and symlinks into /usr/local and ~/bin, which do not
@@ -35,6 +37,22 @@ fetch_verified() {
   echo "$3  $2" | sha256sum -c --quiet \
     || { echo "checksum mismatch for $1 (expected $3)" >&2; exit 1; }
 }
+
+# --- atuin -------------------------------------------------------------------------
+atuin_tag=$(pinned atuin_tag)
+atuin_sha256=$(pinned atuin_sha256)
+fetch_verified \
+  "https://github.com/atuinsh/atuin/releases/download/$atuin_tag/atuin-x86_64-unknown-linux-musl.tar.gz" \
+  atuin.tar.gz "$atuin_sha256"
+mkdir atuin
+tar -xzf atuin.tar.gz -C atuin --strip-components=1
+[[ -x atuin/atuin ]] || { echo "unexpected atuin archive layout" >&2; exit 1; }
+install -Dm755 atuin/atuin /usr/bin/atuin
+# The archive has no completions; the binary writes its own.
+mkdir -p /usr/share/zsh/site-functions /usr/share/bash-completion/completions
+/usr/bin/atuin gen-completions --shell zsh > /usr/share/zsh/site-functions/_atuin
+/usr/bin/atuin gen-completions --shell bash > /usr/share/bash-completion/completions/atuin
+echo "Installed atuin $atuin_tag: $(/usr/bin/atuin --version 2>/dev/null || echo '?')"
 
 # --- Codex CLI ---------------------------------------------------------------------
 codex_tag=$(pinned codex_tag)
