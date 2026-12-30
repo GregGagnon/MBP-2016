@@ -64,8 +64,11 @@ modules:
         - zoxide
         - atuin
         - thefuck
+        # thefuck imports distutils, which Python 3.12+ only has via setuptools
+        - python3-setuptools
         - lazygit
         - yazi
+        - tealdeer
         - topgrade
         - uv
         - git-lfs
