@@ -5,6 +5,8 @@
 #     installs into /opt and symlinks into /usr/local and ~/bin, which do not
 #     survive on Fedora Atomic, so the tarball is used instead.
 #   - sesh (tmux session manager) -> /usr/bin/sesh  (static Go binary)
+#   - tealdeer (tldr client)      -> /usr/bin/tldr  (static musl binary; not
+#     packaged for Fedora)
 #
 # The release tag and the archive's SHA-256 are pinned in
 # files/local/release-tools.lock. A build never takes "latest": a new release
@@ -72,6 +74,16 @@ tar -xzf sesh.tar.gz -C sesh
 install -Dm755 sesh/sesh /usr/bin/sesh
 [[ -f sesh/share/man/man1/sesh.1 ]] && install -Dm644 sesh/share/man/man1/sesh.1 /usr/share/man/man1/sesh.1
 echo "Installed sesh $sesh_tag: $(/usr/bin/sesh --version 2>/dev/null || echo '?')"
+
+# --- tealdeer ----------------------------------------------------------------------
+# The release asset is the bare binary, not an archive.
+tealdeer_tag=$(pinned tealdeer_tag)
+tealdeer_sha256=$(pinned tealdeer_sha256)
+fetch_verified \
+  "https://github.com/tealdeer-rs/tealdeer/releases/download/$tealdeer_tag/tealdeer-linux-x86_64-musl" \
+  tldr "$tealdeer_sha256"
+install -Dm755 tldr /usr/bin/tldr
+echo "Installed tealdeer $tealdeer_tag: $(/usr/bin/tldr --version 2>/dev/null || echo '?')"
 
 cd /
 rm -rf "$WORK"
