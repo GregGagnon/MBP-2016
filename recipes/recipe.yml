@@ -49,7 +49,8 @@ modules:
         - emacs
         # What my Doom Emacs config (dotfiles, ~/.config/doom) calls or compiles:
         # vterm's module (cmake, libtool, libvterm), the jinx spell checker's
-        # module (enchant2), mu4e mail (mu ships mu4e; mbsync; msmtp), Org export
+        # module (enchant2), mu4e mail (mu ships mu4e; mbsync; msmtp), Org export,
+        # shell script linting
         - cmake
         - libtool
         - libvterm-devel
@@ -58,6 +59,7 @@ modules:
         - isync
         - msmtp
         - pandoc-cli
+        - ShellCheck # linting for the sh module
         # R; the R meta-package pulls R-devel and compilers, for CRAN packages.
         # (Quarto is installed by install-release-tools.sh.)
         - R
