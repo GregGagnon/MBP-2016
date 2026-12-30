@@ -259,9 +259,11 @@ jobs:
           value() { { git show "HEAD:$lock" 2>/dev/null || true; } | sed -n "s/^$1=//p"; }
           old_codex=$(value codex_tag)
           old_quarto=$(value quarto_tag)
+          old_sesh=$(value sesh_tag)
           scripts/update-release-tools.sh
           new_codex=$(sed -n 's/^codex_tag=//p' "$lock")
           new_quarto=$(sed -n 's/^quarto_tag=//p' "$lock")
+          new_sesh=$(sed -n 's/^sesh_tag=//p' "$lock")
           {
             echo "Pins the release archives the image installs to these tags, with the SHA-256 of each archive. The build downloads exactly these and refuses anything else."
             echo
@@ -269,10 +271,11 @@ jobs:
             echo "|---|---|---|"
             echo "| Codex CLI | \`${old_codex:-none}\` | [\`$new_codex\`](https://github.com/openai/codex/releases/tag/$new_codex) |"
             echo "| Quarto | \`${old_quarto:-none}\` | [\`$new_quarto\`](https://github.com/quarto-dev/quarto-cli/releases/tag/$new_quarto) |"
+            echo "| sesh | \`${old_sesh:-none}\` | [\`$new_sesh\`](https://github.com/joshmedeski/sesh/releases/tag/$new_sesh) |"
             echo
             echo "### Before merging"
             echo "- [ ] The test build of this branch passed (Actions → bluebuild, branch \`release-tools\`)."
             echo "- [ ] Skim the release notes linked above."
           } > "$RUNNER_TEMP/pr-body.md"
-          scripts/ci-propose.sh release-tools "Update release tools: Codex $new_codex, Quarto $new_quarto" \
+          scripts/ci-propose.sh release-tools "Update release tools: Codex $new_codex, Quarto $new_quarto, sesh $new_sesh" \
             "$RUNNER_TEMP/pr-body.md" "$lock"

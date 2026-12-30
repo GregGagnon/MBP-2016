@@ -4,6 +4,7 @@
 #   - Quarto           -> /usr/lib/quarto, /usr/bin/quarto. Quarto's own RPM
 #     installs into /opt and symlinks into /usr/local and ~/bin, which do not
 #     survive on Fedora Atomic, so the tarball is used instead.
+#   - sesh (tmux session manager) -> /usr/bin/sesh  (static Go binary)
 #
 # The release tag and the archive's SHA-256 are pinned in
 # files/local/release-tools.lock. A build never takes "latest": a new release
@@ -58,6 +59,19 @@ rm -rf /usr/lib/quarto
 mv quarto /usr/lib/quarto
 ln -sf ../lib/quarto/bin/quarto /usr/bin/quarto
 echo "Installed Quarto $qv: $(/usr/bin/quarto --version 2>/dev/null || echo '?')"
+
+# --- sesh --------------------------------------------------------------------------
+sesh_tag=$(pinned sesh_tag)
+sesh_sha256=$(pinned sesh_sha256)
+fetch_verified \
+  "https://github.com/joshmedeski/sesh/releases/download/$sesh_tag/sesh_Linux_x86_64.tar.gz" \
+  sesh.tar.gz "$sesh_sha256"
+mkdir sesh
+tar -xzf sesh.tar.gz -C sesh
+[[ -x sesh/sesh ]] || { echo "unexpected sesh archive layout" >&2; exit 1; }
+install -Dm755 sesh/sesh /usr/bin/sesh
+[[ -f sesh/share/man/man1/sesh.1 ]] && install -Dm644 sesh/share/man/man1/sesh.1 /usr/share/man/man1/sesh.1
+echo "Installed sesh $sesh_tag: $(/usr/bin/sesh --version 2>/dev/null || echo '?')"
 
 cd /
 rm -rf "$WORK"
