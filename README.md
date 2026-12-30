@@ -32,7 +32,7 @@ fixes this machine needs, so updates are just `bootc upgrade` with no DKMS, akmo
 | Google Chrome + **Apple Music** app | Google's dnf repo; `Apple Music` launcher opens music.apple.com in Chrome app mode |
 | Quarto | GitHub release pinned in `files/local/release-tools.lock`, into `/usr/lib/quarto` |
 | R, Neovim, Emacs, btop | Fedora |
-| Doom Emacs support: cmake, libtool, libvterm-devel (vterm), enchant2-devel (jinx), mu + mu4e (`maildir-utils`), mbsync (`isync`), msmtp, pandoc | Fedora; Doom itself and its config live in `$HOME` (see below) |
+| Doom Emacs support: cmake, libtool, libvterm-devel (vterm), enchant2-devel (jinx), mu + mu4e (`maildir-utils`), mbsync (`isync`), msmtp, pandoc, ShellCheck | Fedora; Doom itself and its config live in `$HOME` (see below) |
 | Shell tools: zsh (+ autosuggestions, syntax highlighting), tmux, fzf, ripgrep, fd, bat, eza, zoxide, thefuck (+ python3-setuptools), lazygit, uv, git-lfs | Fedora |
 | yazi, topgrade | COPRs `lihaohong/yazi`, `lilay/topgrade` |
 | atuin, sesh, tealdeer (`tldr`) | GitHub releases pinned in `files/local/release-tools.lock` |
