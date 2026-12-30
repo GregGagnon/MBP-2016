@@ -2,9 +2,13 @@
 # Each build downloads exactly this tag and refuses an archive whose SHA-256
 # differs. Written by scripts/update-release-tools.sh (the daily upstream-watch
 # workflow proposes new releases as a pull request); do not edit by hand.
+atuin_tag=v18.29.0
+atuin_sha256=69b19c4b4eed11dcea413d1b43364cb0b31b649b9fc82ebd16d55b1f7e03eb74
 codex_tag=rust-v0.180.0
 codex_sha256=5e71d014a798f154f0bf569f7b3b580b6506ddc3981fadbe8c7947c9bb8ea008
 quarto_tag=v1.11.10
 quarto_sha256=23e95cb200c729f2b3b73269da21cc6e01e8c267c072bb5a19c1977b87bf591c
 sesh_tag=v2.39.0
 sesh_sha256=c51a043c4ab7dd06ec842e10fdd86933aecfc77231772e50b4a5a7705b65bae0
+tealdeer_tag=v1.9.1
+tealdeer_sha256=5a9c3f0691b9cf375ee5c99de802885f3d50498cf686a539e2ddda028eb6b4f6

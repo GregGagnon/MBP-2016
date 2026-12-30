@@ -37,9 +37,11 @@ new=$(mktemp)
 trap 'rm -f "$new"' EXIT
 {
   grep '^#' "$LOCK"
+  pin atuin  atuinsh/atuin         atuin-x86_64-unknown-linux-musl.tar.gz
   pin codex  openai/codex          codex-x86_64-unknown-linux-musl.tar.gz
   pin quarto quarto-dev/quarto-cli quarto-@VERSION@-linux-amd64.tar.gz
   pin sesh   joshmedeski/sesh      sesh_Linux_x86_64.tar.gz
+  pin tealdeer tealdeer-rs/tealdeer tealdeer-linux-x86_64-musl
 } > "$new"
 cat "$new" > "$LOCK"
 grep -v '^#' "$LOCK"

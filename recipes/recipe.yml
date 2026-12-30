@@ -50,8 +50,8 @@ modules:
         # R; the R meta-package pulls R-devel and compilers, for CRAN packages.
         # (Quarto is installed by install-release-tools.sh.)
         - R
-        # Shell and CLI tools configured by the dotfiles (sesh comes from
-        # install-release-tools.sh; oh-my-zsh and tmux plugins live in $HOME)
+        # Shell and CLI tools configured by the dotfiles (atuin, sesh and tealdeer come
+        # from install-release-tools.sh; oh-my-zsh and tmux plugins live in $HOME)
         - zsh
         - zsh-autosuggestions
         - zsh-syntax-highlighting
@@ -62,8 +62,9 @@ modules:
         - bat
         - eza
         - zoxide
-        - atuin
         - thefuck
+        # thefuck imports distutils, which Python 3.12+ only has via setuptools
+        - python3-setuptools
         - lazygit
         - yazi
         - topgrade
@@ -112,7 +113,7 @@ modules:
   - type: script
     scripts:
       - install-claude-desktop.sh  # official .deb, signature-verified, unpacked into /usr
-      - install-release-tools.sh   # Codex CLI, Quarto and sesh, pinned in files/local/release-tools.lock
+      - install-release-tools.sh   # atuin, Codex CLI, Quarto, sesh and tealdeer, pinned in files/local/release-tools.lock
       - var-to-tmpfiles.sh         # recreate package-owned /var dirs at boot
 
   - type: systemd
