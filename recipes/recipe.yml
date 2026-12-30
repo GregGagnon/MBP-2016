@@ -47,6 +47,17 @@ modules:
         - btop
         - neovim
         - emacs
+        # What my Doom Emacs config (dotfiles, ~/.config/doom) calls or compiles:
+        # vterm's module (cmake, libtool, libvterm), the jinx spell checker's
+        # module (enchant2), mu4e mail (mu ships mu4e; mbsync; msmtp), Org export
+        - cmake
+        - libtool
+        - libvterm-devel
+        - enchant2-devel
+        - maildir-utils
+        - isync
+        - msmtp
+        - pandoc-cli
         # R; the R meta-package pulls R-devel and compilers, for CRAN packages.
         # (Quarto is installed by install-release-tools.sh.)
         - R
