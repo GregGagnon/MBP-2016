@@ -32,13 +32,16 @@ fixes this machine needs, so updates are just `bootc upgrade` with no DKMS, akmo
 | Google Chrome + **Apple Music** app | Google's dnf repo; `Apple Music` launcher opens music.apple.com in Chrome app mode |
 | Quarto | GitHub release pinned in `files/local/release-tools.lock`, into `/usr/lib/quarto` |
 | R, Neovim, Emacs, btop | Fedora |
+| Shell tools: zsh (+ autosuggestions, syntax highlighting), tmux, fzf, ripgrep, fd, bat, eza, zoxide, atuin, thefuck, lazygit, uv, git-lfs | Fedora |
+| yazi, topgrade | COPRs `lihaohong/yazi`, `lilay/topgrade` |
+| sesh | GitHub release pinned in `files/local/release-tools.lock` |
 | GitHub CLI (`gh`) | GitHub's dnf repo |
 | chezmoi | Fedora; applies your dotfiles (see below) |
 | LibreOffice | Flathub (installed on first boot) |
 
 Apps update with the image, not in-app; run `sudo bootc upgrade`. Packages from dnf
 repositories (and Claude Desktop, from Anthropic's signed apt repository) are taken at
-their newest version on each daily build. Codex and Quarto are release archives with no
+their newest version on each daily build. Codex, Quarto and sesh are release archives with no
 signed repository, so they are pinned by tag and SHA-256 and move only when the
 `release-tools` pull request is merged (see [Staying up to date](#staying-up-to-date)).
 
@@ -78,7 +81,7 @@ files/scripts/
   install-macbook-config.sh   installs the kit; /usr/local -> /usr, /etc -> /usr/lib; fixed Wi-Fi MAC
   build-macbook-kmods.sh      rpmbuilds the specs for the image kernel, installs, verifies
   lib/supported-kernels.sh    reads the kernel series the audio spec accepts
-  install-release-tools.sh    Codex and Quarto, at the pinned tag and checksum
+  install-release-tools.sh    Codex, Quarto and sesh, at the pinned tag and checksum
 files/local/wifi-macaddr      this image's locally administered Wi-Fi MAC
 files/local/release-tools.lock  pinned release tags + SHA-256 (written by the script below)
 files/system/                 local additions (applespi in the initramfs)
@@ -136,8 +139,8 @@ Three automated checks run daily (`.github/workflows/upstream-watch.yml`), befor
   resume with current apps on that frozen Fedora base; the base itself gets no updates
   while pinned. Once the moving `45` tag has a supported kernel again, the same branch
   proposes removing the pin.
-- **Release tools.** Compares `files/local/release-tools.lock` with the latest Codex
-  and Quarto releases and opens a `release-tools` pull request with the new tags and
+- **Release tools.** Compares `files/local/release-tools.lock` with the latest Codex,
+  Quarto and sesh releases and opens a `release-tools` pull request with the new tags and
   checksums. Builds download exactly what the lock names and fail on a checksum
   mismatch. By hand: `scripts/update-release-tools.sh`, then review `git diff`.
 

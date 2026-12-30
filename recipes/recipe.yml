@@ -26,6 +26,8 @@ modules:
       copr:
         - atim/starship
         - scottames/ghostty # recommended by ghostty.org; not in Fedora's repos
+        - lihaohong/yazi    # yazi file manager; not in Fedora's repos
+        - lilay/topgrade    # topgrade updater; not in Fedora's repos
       files:
         - claude-code.repo   # files/dnf/: official Anthropic repo
         - chatgpt.repo       # files/dnf/: official OpenAI repo (key vendored)
@@ -48,6 +50,25 @@ modules:
         # R; the R meta-package pulls R-devel and compilers, for CRAN packages.
         # (Quarto is installed by install-release-tools.sh.)
         - R
+        # Shell and CLI tools configured by the dotfiles (sesh comes from
+        # install-release-tools.sh; oh-my-zsh and tmux plugins live in $HOME)
+        - zsh
+        - zsh-autosuggestions
+        - zsh-syntax-highlighting
+        - tmux
+        - fzf
+        - ripgrep
+        - fd-find
+        - bat
+        - eza
+        - zoxide
+        - atuin
+        - thefuck
+        - lazygit
+        - yazi
+        - topgrade
+        - uv
+        - git-lfs
         # GitHub CLI
         - gh
         # Dotfiles manager: user settings live in $HOME, outside the image (see README)
@@ -82,7 +103,7 @@ modules:
   - type: script
     scripts:
       - install-claude-desktop.sh  # official .deb, signature-verified, unpacked into /usr
-      - install-release-tools.sh   # Codex CLI and Quarto, pinned in files/local/release-tools.lock
+      - install-release-tools.sh   # Codex CLI, Quarto and sesh, pinned in files/local/release-tools.lock
       - var-to-tmpfiles.sh         # recreate package-owned /var dirs at boot
 
   - type: systemd
