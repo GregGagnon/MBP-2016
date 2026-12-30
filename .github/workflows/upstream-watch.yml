@@ -47,7 +47,7 @@ jobs:
       pull-requests: write # open/update the PR
       actions: write       # dispatch the test build
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Vendor upstream
         id: vendor
@@ -148,7 +148,7 @@ jobs:
       actions: write       # dispatch the test build
       issues: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Compare base image kernel with supported series
         env:
@@ -249,7 +249,7 @@ jobs:
       pull-requests: write # open/update the PR
       actions: write       # dispatch the test build
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Re-pin release archives
         env:
