@@ -18,7 +18,7 @@ current, and what to do when something fails.
 
 | App | Source |
 |---|---|
-| Claude Code CLI (`claude`) | Anthropic's dnf repo (`files/dnf/claude-code.repo`) |
+| Claude Code CLI (`claude`) | Anthropic's dnf repo (`files/dnf/claude-code.repo`); its own update check is turned off in `/etc/claude-code/managed-settings.d/10-image-updates.json` |
 | Claude Desktop | Anthropic's official Linux beta `.deb`, verified and unpacked by `install-claude-desktop.sh` (Fedora isn't officially supported yet) |
 | ChatGPT desktop | OpenAI's dnf repo (`files/dnf/chatgpt.repo`; key vendored in `files/system/etc/pki/rpm-gpg/`) |
 | Codex CLI (`codex`) | GitHub release pinned in `files/local/release-tools.lock`, `install-release-tools.sh` |
