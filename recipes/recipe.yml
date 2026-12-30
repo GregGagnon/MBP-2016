@@ -70,6 +70,15 @@ modules:
         - firefox
         - firefox-langpacks # also remove firefox dependency (not required for all packages, this is a special case)
 
+  # 1Password desktop app and `op` CLI from 1Password's RPM repo. BlueBuild's
+  # installer also gives the app's helpers fixed groups (onepassword 1500,
+  # onepassword-cli 1600, through sysusers.d), which an atomic image needs for
+  # browser and CLI integration. /opt/1Password (op-ssh-sign for git commit
+  # signing) is relocated into /usr by BlueBuild's automatic /opt handling.
+  - type: bling
+    install:
+      - 1password
+
   # MacBookPro13,2 hardware support, from files/upstream/rcarmo (see README).
   # Config goes first: its dracut and modprobe files must exist before the
   # initramfs is regenerated at the end.
