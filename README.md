@@ -36,6 +36,7 @@ fixes this machine needs, so updates are just `bootc upgrade` with no DKMS, akmo
 | yazi, topgrade | COPRs `lihaohong/yazi`, `lilay/topgrade` |
 | sesh | GitHub release pinned in `files/local/release-tools.lock` |
 | GitHub CLI (`gh`) | GitHub's dnf repo |
+| 1Password + `op` CLI | 1Password's RPM repo, through BlueBuild's `bling` module (fixed `onepassword` groups; `op-ssh-sign` signs git commits) |
 | chezmoi | Fedora; applies your dotfiles (see below) |
 | LibreOffice | Flathub (installed on first boot) |
 
@@ -56,6 +57,9 @@ Per-user steps after installing:
   chezmoi apply
   ```
   Later: `chezmoi update`.
+- **1Password:** sign in, then turn on Settings → Developer → *Use the SSH agent* and
+  *Integrate with 1Password CLI*. Git signs commits with `/opt/1Password/op-ssh-sign`
+  once the dotfiles are applied again after that file exists.
 - **Rex:** run `rex server install` once to start your server at boot (it enables the user
   socket and lingering).
 - **Apple Music:** sign in once in the app window. If playback stops at 30-second
