@@ -250,6 +250,11 @@ Notes:
   ```
   sudo rpm-ostree kargs --append-if-missing=firmware_class.path=/etc/firmware/macbook-wifi --append-if-missing=brcmfmac.roamoff=1
   ```
+- **5 GHz joins fail after a wake** (both bands listed, connected on 2.4 GHz, and
+  connecting to the 5 GHz network drops within a second): seen once, 2026-12-29.
+  `journalctl -k` had `brcmf_psm_watchdog_notify: PSM's watchdog has fired!` from around
+  the wake, which is the Wi-Fi firmware reporting a hang. A reboot cleared it. Not yet
+  known how often it happens, or whether rebinding the radio would be enough.
 - **Don't** live-unbind the iBridge, reload `snd_hda_codec_cs8409`, or rebind the HDA
   controller after sleep: see upstream's safety rules.
 - **No sound after an update:** check `modinfo -n snd_hda_codec_cs8409` points into `extra/`.
