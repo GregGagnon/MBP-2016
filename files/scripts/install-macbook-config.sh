@@ -14,7 +14,9 @@
 #      laptop, put a file of the same name in the /etc directory.
 #   3. The NVRAM's published placeholder MAC is replaced with this image's fixed
 #      locally administered address (files/local/wifi-macaddr), instead of a
-#      random one generated per install.
+#      random one generated per install. The result is also installed
+#      under /usr/lib/firmware, so a Wi-Fi rebind after sleep finds it without
+#      the firmware_class.path kernel argument.
 #   4. No runtime steps (restorecon, daemon-reload, reloads): the image build
 #      labels files, and services are enabled through the recipe.
 # The vendored copy in files/upstream/rcarmo is never modified.
@@ -84,6 +86,17 @@ grep -qx "macaddr=$PLACEHOLDER_MAC" "$nvram" \
   || { echo "upstream NVRAM no longer carries the expected placeholder MAC; review before building" >&2; exit 1; }
 sed -i "s/^macaddr=.*/macaddr=$mac/" "$nvram"
 
+# A second copy on the kernel's default firmware path. The sleep hook unbinds
+# Wi-Fi before S3 and rebinds it on wake, and that rebind reads the NVRAM from
+# the running system, not the initramfs. The firmware_class.path kernel
+# argument points it at the /etc copy, but kernel arguments only reach a laptop
+# that was switched with bootc: after an rpm-ostree rebase they are missing,
+# the rebind finds no NVRAM, and the radio wakes up 2.4 GHz-only. This copy is
+# found with or without the argument. The /etc copy stays: it is the dracut
+# include source and what the kernel argument names.
+nvram_default=/usr/lib/firmware/brcm/${NVRAM_REL##*/}
+install -D -m 0644 "$nvram" "$nvram_default"
+
 # Compile the dconf defaults (no idle suspend on AC, 15 min on battery).
 dconf update
 
@@ -95,4 +108,4 @@ fi
 
 in_etc=0
 for dst in "${installed[@]}"; do [[ $dst == /etc/* ]] && in_etc=$((in_etc + 1)); done
-echo "Installed ${#installed[@]} files from the upstream kit ($in_etc in /etc, the rest under /usr); Wi-Fi NVRAM macaddr=$mac"
+echo "Installed ${#installed[@]} files from the upstream kit ($in_etc in /etc, the rest under /usr); Wi-Fi NVRAM macaddr=$mac, also at $nvram_default"
