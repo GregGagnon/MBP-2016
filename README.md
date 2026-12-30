@@ -206,6 +206,7 @@ modinfo -n snd_hda_codec_cs8409     # .../extra/macbook-cs8409/...
 lsmod | grep -E 'apple_(ibridge|touchbar)'
 iw phy | grep -E 'Band [12]'        # both bands
 for d in /sys/bus/hid/devices/0003:*; do echo "$(basename $d) -> $(readlink $d/driver | xargs -r basename)"; done
+systemctl --failed                  # none; two can fail after a fresh install, see Troubleshooting
 ```
 
 Then check the Touch Bar (keys, Fn, blanks after 5 minutes idle), speakers at low
@@ -277,6 +278,37 @@ Notes:
 - **5 GHz gone after sleep** (`iw phy | grep Band` shows one band): the Wi-Fi rebind on
   wake found no NVRAM. Images from before the `/usr/lib/firmware` copy depend on the
   `firmware_class.path` argument for this; see the entry above, or upgrade.
+- **`systemd-remount-fs.service` fails on every boot** (`mount: /: fsconfig() failed:
+  overlay: No changes allowed in reconfigure`): the installer wrote a `/` line with btrfs
+  options into `/etc/fstab`, but `/` is a composefs overlay, which rejects them. The root
+  filesystem is mounted from the kernel command line, so the line is not needed. Comment
+  it out (leave `/boot`, `/boot/efi`, `/home` and `/var`), then:
+  ```
+  sudo systemctl daemon-reload && sudo systemctl restart systemd-remount-fs.service
+  ```
+  The same line is why mount tools hint that systemd still uses the old fstab: `bootc`
+  rewrites it at each boot to add `ro`.
+- **`bootloader-update.service` fails on every boot** (``bootupctl: Loading saved state:
+  missing field `rpm_evr` ``): the installer's bootupd saved the bootloader package
+  versions in `/boot/bootupd-state.json` under `evr`; the image's bootupd reads `rpm_evr`.
+  Rename the field and run the unit again:
+  ```
+  sudo mount -o remount,rw /boot
+  sudo cp -a /boot/bootupd-state.json /boot/bootupd-state.json.bak
+  sudo sed -i 's/"evr":/"rpm_evr":/g' /boot/bootupd-state.json
+  sudo mount -o remount,ro /boot
+  sudo systemctl restart bootloader-update.service
+  ```
+- **Btrfs compression is off** (`findmnt -t btrfs -no TARGET,OPTIONS` shows no
+  `compress=`): the installer asks for `compress=zstd:1` in `/etc/fstab`, but the
+  filesystem is first mounted from the `rootflags` kernel argument, which doesn't have it,
+  and that mount decides. Turn it on now, and for later boots:
+  ```
+  sudo mount -o remount,compress=zstd:1 /var
+  sudo rpm-ostree kargs --delete=rootflags=subvol=root --append=rootflags=subvol=root,compress=zstd:1
+  ```
+  Only new writes are compressed; `sudo btrfs filesystem defragment -r -czstd /var/home`
+  compresses existing files.
 - **Don't** live-unbind the iBridge, reload `snd_hda_codec_cs8409`, or rebind the HDA
   controller after sleep: see upstream's safety rules.
 - **No sound after an update:** check `modinfo -n snd_hda_codec_cs8409` points into `extra/`.
