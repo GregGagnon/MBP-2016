@@ -1,4 +1,4 @@
-# MBP-2016 &nbsp; [![bluebuild build badge](https://github.com/greggagnon/mbp-2016/actions/workflows/build.yml/badge.svg)](https://github.com/greggagnon/mbp-2016/actions/workflows/build.yml) [![state of the latest image build on main](https://img.shields.io/github/check-runs/GregGagnon/MBP-2016/main?nameFilter=Build%20Custom%20Image%20%28recipe.yml%29&label=latest%20run)](https://github.com/greggagnon/mbp-2016/actions/workflows/build.yml?query=branch%3Amain)
+# MBP-2016 &nbsp; [![bluebuild build badge](https://github.com/greggagnon/mbp-2016/actions/workflows/build.yml/badge.svg)](https://github.com/greggagnon/mbp-2016/actions/workflows/build.yml)
 
 A Fedora Silverblue 45 image (GNOME) for the **2016 13-inch MacBook Pro with Touch Bar,
 MacBookPro13,2** (Intel, Apple **T1**, not T2). It bakes in the out-of-tree drivers and
