@@ -32,7 +32,7 @@ fixes this machine needs, so updates are just `bootc upgrade` with no DKMS, akmo
 | Google Chrome + **Apple Music** app | Google's dnf repo; `Apple Music` launcher opens music.apple.com in Chrome app mode |
 | Quarto | GitHub release pinned in `files/local/release-tools.lock`, into `/usr/lib/quarto` |
 | R, Neovim, Emacs, btop | Fedora |
-| Shell tools: zsh (+ autosuggestions, syntax highlighting), tmux, fzf, ripgrep, fd, bat, eza, zoxide, atuin, thefuck, lazygit, uv, git-lfs | Fedora |
+| Shell tools: zsh (+ autosuggestions, syntax highlighting), tmux, fzf, ripgrep, fd, bat, eza, zoxide, atuin, thefuck (+ python3-setuptools), tealdeer, lazygit, uv, git-lfs | Fedora |
 | yazi, topgrade | COPRs `lihaohong/yazi`, `lilay/topgrade` |
 | sesh | GitHub release pinned in `files/local/release-tools.lock` |
 | GitHub CLI (`gh`) | GitHub's dnf repo |
