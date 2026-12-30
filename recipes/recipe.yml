@@ -70,6 +70,21 @@ modules:
         - topgrade
         - uv
         - git-lfs
+        - direnv
+        # Backups to the T3600 over Tailscale
+        - restic
+        # Diagnostics and small conveniences I have on my other machines
+        - duf
+        - ncdu
+        - hyperfine
+        - fastfetch
+        - strace
+        - lm_sensors
+        - nmap
+        - iperf3
+        - gnome-tweaks
+        # Terminal and editor font
+        - jetbrains-mono-fonts-all
         # GitHub CLI
         - gh
         # Dotfiles manager: user settings live in $HOME, outside the image (see README)
@@ -85,6 +100,10 @@ modules:
         - google-chrome-stable
         # Rex terminal server (each user then runs `rex server install`)
         - rex
+        # Private network between my machines (then `sudo tailscale up`, see README)
+        - tailscale
+        # File sync between my machines; runs per user, web UI on 127.0.0.1:8384
+        - syncthing
     remove:
       packages:
         # example: removing firefox (in favor of the flatpak)
@@ -124,9 +143,13 @@ modules:
         # Automatic updates through bootc; a drop-in in files/system makes it
         # stage the image for the next reboot instead of rebooting by itself.
         - bootc-fetch-apply-updates.timer
+        - tailscaled.service           # Tailscale daemon; signed out until `tailscale up`
       disabled:
         # The base image's updater; rpm-ostree skips the image's kernel arguments.
         - rpm-ostreed-automatic.timer
+    user:
+      enabled:
+        - syncthing.service            # starts in every user's session at login
 
   - type: kargs
     arch: x86_64
