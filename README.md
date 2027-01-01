@@ -49,6 +49,23 @@ Music launcher, 1Password, Tailscale, Syncthing, R, Quarto, Neovim, Emacs with w
 needs, and a zsh/tmux command-line set. Apps update with the image. The
 [full list and its sources](docs/DETAILS.md#software) is in the details.
 
+## ThinkPad T430s image
+
+The same software, without the Mac drivers, is also built for my ThinkPad T430s as
+`ghcr.io/greggagnon/t430` (`recipes/t430.yml`). Both recipes include the package, app and
+service lists in `recipes/common/`. What the ThinkPad adds, taken from its NixOS
+configuration:
+
+| Area | How |
+|---|---|
+| Sleep | `mem_sleep_default=s2idle`: deep (S3) resume is unreliable on this machine |
+| Battery | `thinkpad-battery-thresholds.service` keeps the charge between 75% and 80% |
+| Power | Wi-Fi and Intel HDA audio power saving; the lid suspends on battery and on AC |
+| Terminal | foot (Ghostty needs OpenGL 4.3, the HD 4000 graphics stop at 4.2) |
+
+Install it the same way as above, with `t430` in place of `mbp-2016`. Nothing in it is
+built against the kernel, so Secure Boot can stay on with Fedora's own keys.
+
 ## Credit
 
 The drivers and configuration are vendored from

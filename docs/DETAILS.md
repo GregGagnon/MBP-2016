@@ -36,7 +36,8 @@ current, and what to do when something fails.
 | chezmoi | Fedora; applies your dotfiles (see [Per-user setup](#per-user-setup)) |
 | Tailscale, Syncthing | Fedora; `tailscaled` runs at boot, Syncthing in each user's session (see [Per-user setup](#per-user-setup)) |
 | restic, direnv, duf, ncdu, hyperfine, fastfetch, strace, lm_sensors, nmap, iperf3, GNOME Tweaks, JetBrains Mono | Fedora |
-| LibreOffice | Flathub (installed on first boot) |
+| git-delta (`delta`), yq, pdfgrep, ocrmypdf, mpv, yt-dlp | Fedora |
+| LibreOffice, Papers (PDF viewer), Showtime and Celluloid (video), Decibels (audio), Calculator, Text Editor, Extension Manager, Flatseal | Flathub (installed on first boot) |
 
 Apps update with the image, not in-app; run `sudo bootc upgrade`. Packages from dnf
 repositories (and Claude Desktop, from Anthropic's signed apt repository) are taken at
@@ -100,7 +101,11 @@ files/scripts/
   install-release-tools.sh    atuin, Codex, Quarto, sesh and tealdeer, at the pinned tag and checksum
 files/local/wifi-macaddr      this image's locally administered Wi-Fi MAC
 files/local/release-tools.lock  pinned release tags + SHA-256 (written by the script below)
-files/system/                 local additions (applespi in the initramfs)
+files/system/                 files every image gets (updates through bootc, Apple Music launcher)
+files/system-mbp-2016/        MacBook only: applespi in the initramfs, Wi-Fi pin restore after sleep
+files/system-t430/            ThinkPad only (see the README)
+recipes/recipe.yml            the MacBook image; recipes/t430.yml the ThinkPad image
+recipes/common/               packages, apps and services both recipes include
 scripts/sync-upstream.sh      re-vendor upstream (used by CI, or by hand)
 scripts/base-image-kernel.sh  kernel version of the base image, from the registry
 scripts/supported-base-tag.sh newest base image tag whose kernel the audio driver accepts
@@ -244,10 +249,17 @@ Notes:
   modprobe.d file blocking `hid_sensor_hub` and `hid_sensor_als`; add it under
   `files/system/usr/lib/modprobe.d/` if it shows up here.
 - **5 GHz joins fail after a wake** (both bands listed, connected on 2.4 GHz, and
-  connecting to the 5 GHz network drops within a second): seen once, 2026-12-29.
-  `journalctl -k` had `brcmf_psm_watchdog_notify: PSM's watchdog has fired!` from around
-  the wake, which is the Wi-Fi firmware reporting a hang. A reboot cleared it. Not yet
-  known how often it happens, or whether rebinding the radio would be enough.
+  connecting to the 5 GHz network is refused, `ASSOC-REJECT status_code=16` in
+  `journalctl -t wpa_supplicant`): a sleep on battery cuts the Wi-Fi chip's power, which
+  wipes the front-end pin setup that Apple's firmware makes at boot (`chipcontrol`,
+  GPIO 12 to 14 and one PMU register). 5 GHz then receives but cannot transmit until a
+  reboot. On AC the chip keeps power. `/usr/libexec/wifi-fem` writes the pins back on
+  every wake, before the sleep hook binds the Wi-Fi driver again; `journalctl -t wifi-fem`
+  shows a `before:` and `after:` pair after a battery sleep and `pins already set` after
+  one on AC. If it logs an error instead, run `sudo /usr/libexec/wifi-fem` by hand.
+  Measured 2026-12-31 on this laptop; the values match the MacBookPro13,3's in
+  [macbookpro13-3-linux](https://github.com/noahprundeanu/macbookpro13-3-linux), where
+  the script comes from. Driver reloads, PCI resets and regulatory changes do not help.
 - **Kernel arguments missing** (the first check under *After the first boot* prints
   nothing): the laptop was switched with `rpm-ostree rebase`, which skips them, and
   `bootc` only applies arguments that change between images, so later upgrades won't add

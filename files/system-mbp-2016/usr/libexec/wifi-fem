@@ -1,0 +1,142 @@
+#!/usr/bin/python3
+"""wifi-fem: put back the BCM43602 front-end pin setup that Apple's EFI makes at
+cold boot and that a sleep on battery wipes, which leaves 5 GHz unable to
+transmit until a reboot (MacBookPro13,2; measured 2026-12-31 with wifi-regs.py,
+fresh boot against after a battery sleep):
+
+    chipcontrol      01400090 -> 01000000
+    gpioout          00006006 -> 00000006
+    gpioouten        00007007 -> 00000007
+    PMU chipctl[2]   903aaa2a -> d032aa2a
+
+Only the bits that differ are written. On AC the chip keeps power through the
+sleep and nothing is written. Run by systemd-suspend.service.d/40-wifi-fem.conf
+after a resume, while brcmfmac is still unbound (before macbook-sleep-hook post
+binds it again). If brcmfmac is bound it is unbound for the write and bound
+again.
+Adapted from wifi-fem in github.com/noahprundeanu/macbookpro13-3-linux
+(MIT License, Copyright (c) 2026 Noah Prundeanu).
+Never fails the resume: every problem is logged (journalctl -t wifi-fem)."""
+import ctypes, glob, mmap, os, struct, subprocess, sys, time
+
+DRV = '/sys/bus/pci/drivers/brcmfmac'
+CC, WIN = 0x18000000, 0x80
+CHIPCTL, GPIOOUT, GPIOOUTEN, PMU_CC_ADDR, PMU_CC_DATA = 0x28, 0x64, 0x68, 0x650, 0x654
+
+
+def log(msg):
+    subprocess.run(['/usr/bin/logger', '-t', 'wifi-fem', '--', msg], check=False)
+
+
+def read(path):
+    try:
+        with open(path) as f:
+            return f.read().strip()
+    except OSError:
+        return ''
+
+
+def sysw(path, val):
+    with open(path, 'w') as f:
+        f.write(val)
+
+
+def find_chip():
+    for dev in glob.glob('/sys/bus/pci/devices/*'):
+        if read(f'{dev}/vendor') == '0x14e4' and read(f'{dev}/device') == '0x43ba':
+            return dev
+    return None
+
+
+def restore(dev):
+    cfg = os.open(f'{dev}/config', os.O_RDWR)
+    rd = lambda o: struct.unpack('<I', os.pread(cfg, 4, o))[0]
+    wr = lambda o, v: os.pwrite(cfg, struct.pack('<I', v), o)
+    win_orig = rd(WIN)
+    try:
+        wr(WIN, CC)
+        if rd(WIN) != CC:
+            return 'BAR0 window did not take'
+        fd = os.open(f'{dev}/resource0', os.O_RDWR | os.O_SYNC)
+        mm = mmap.mmap(fd, 0x1000, mmap.MAP_SHARED, mmap.PROT_READ | mmap.PROT_WRITE)
+        anchor = ctypes.c_char.from_buffer(mm)
+        base = ctypes.addressof(anchor)
+        r32 = lambda o: ctypes.c_uint32.from_address(base + o).value
+
+        def w32(o, v):
+            ctypes.c_uint32.from_address(base + o).value = v
+
+        try:
+            if r32(0) & 0xffff != 0xaa52:
+                return f'not a BCM43602 at ChipCommon (id {r32(0):08x})'
+
+            def pmu2():
+                w32(PMU_CC_ADDR, 2)
+                return r32(PMU_CC_DATA)
+
+            pmu_addr = r32(PMU_CC_ADDR)
+            state = lambda: (r32(CHIPCTL), r32(GPIOOUT), r32(GPIOOUTEN), pmu2())
+            fmt = lambda s: 'chipcontrol=%08x gpioout=%08x gpioouten=%08x pmu_chipctl[2]=%08x' % s
+            before = state()
+            w32(CHIPCTL, before[0] | 0x00400090)
+            w32(GPIOOUT, (before[1] & ~0x7000) | 0x6000)
+            w32(GPIOOUTEN, before[2] | 0x7000)
+            w32(PMU_CC_ADDR, 2)
+            w32(PMU_CC_DATA, (before[3] | (1 << 19)) & ~(1 << 30))
+            after = state()
+            w32(PMU_CC_ADDR, pmu_addr)
+            if after == before:
+                log(f'pins already set ({fmt(after)})')
+            else:
+                log(f'before: {fmt(before)}')
+                log(f'after : {fmt(after)}')
+            return None
+        finally:
+            del anchor
+            mm.close()
+            os.close(fd)
+    finally:
+        wr(WIN, win_orig)
+        os.close(cfg)
+
+
+def main():
+    if read('/sys/class/dmi/id/product_name') != 'MacBookPro13,2':
+        return
+    if os.geteuid() != 0:
+        sys.exit('wifi-fem: run it as root')
+    dev = find_chip()
+    if dev is None:
+        log('no BCM43602 (14e4:43ba) found; nothing changed')
+        return
+    bdf = os.path.basename(dev)
+    bound = os.path.exists(f'{dev}/driver')
+    pc_orig = read(f'{dev}/power/control')
+    try:
+        if bound:
+            sysw(f'{DRV}/unbind', bdf)
+            time.sleep(1)
+        sysw(f'{dev}/power/control', 'on')
+        err = None
+        for _ in range(5):      # the chip may not answer right after the wake
+            time.sleep(0.2)
+            err = restore(dev)
+            if err is None:
+                break
+        if err:
+            log(f'{err}; nothing changed')
+    except Exception as e:      # never block the resume
+        log(f'ERROR {type(e).__name__}: {e}')
+    finally:
+        try:
+            if pc_orig:
+                sysw(f'{dev}/power/control', pc_orig)
+            if bound:
+                time.sleep(0.5)
+                sysw(f'{DRV}/bind', bdf)
+                log('brcmfmac rebound')
+        except OSError as e:
+            log(f'ERROR restoring the driver: {e}')
+
+
+main()
