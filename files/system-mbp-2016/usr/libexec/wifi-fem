@@ -1,19 +1,26 @@
 #!/usr/bin/python3
-"""wifi-fem: put back the BCM43602 front-end pin setup that Apple's EFI makes at
-cold boot and that a sleep on battery wipes, which leaves 5 GHz unable to
-transmit until a reboot (MacBookPro13,2; measured 2026-12-31 with wifi-regs.py,
-fresh boot against after a battery sleep):
+"""wifi-fem: set bit 4 of the BCM43602's ChipCommon chipcontrol register again
+after a sleep on battery. Apple's EFI sets it at cold boot, the sleep wipes it,
+and without it 5 GHz cannot transmit until a reboot (MacBookPro13,2).
 
-    chipcontrol      01400090 -> 01000000
+Bit 4 is Broadcom's DISCRETE_FEMCTRL_MODE: it gives the radio the pins that
+switch the external front end. Linux does the same when it loads the firmware
+from commit dab5da625c6c on ("wifi: brcmfmac: pcie: restore FEM control pin mode
+on Apple BCM43602", board IDs 106b:0157, 015a and 0173), so this script can go
+once the image's kernel has that commit.
+
+The sleep also changes these, which are left alone (measured 2026-12-31 with
+wifi-regs.py, fresh boot against after a battery sleep):
+
+    chipcontrol      01400090 -> 01000000   (bits 7 and 22)
     gpioout          00006006 -> 00000006
     gpioouten        00007007 -> 00000007
-    PMU chipctl[2]   903aaa2a -> d032aa2a
+    PMU chipctl[2]   903aaa2a -> d032aa2a   (source of the slow sleep clock)
 
-Only the bits that differ are written. On AC the chip keeps power through the
-sleep and nothing is written. Run by systemd-suspend.service.d/40-wifi-fem.conf
-after a resume, while brcmfmac is still unbound (before macbook-sleep-hook post
-binds it again). If brcmfmac is bound it is unbound for the write and bound
-again.
+On AC the chip keeps power through the sleep and nothing is written. Run by
+systemd-suspend.service.d/40-wifi-fem.conf after a resume, while brcmfmac is
+still unbound (before macbook-sleep-hook post binds it again). If brcmfmac is
+bound it is unbound for the write and bound again.
 Adapted from wifi-fem in github.com/noahprundeanu/macbookpro13-3-linux
 (MIT License, Copyright (c) 2026 Noah Prundeanu).
 Never fails the resume: every problem is logged (journalctl -t wifi-fem)."""
@@ -21,7 +28,8 @@ import ctypes, glob, mmap, os, struct, subprocess, sys, time
 
 DRV = '/sys/bus/pci/drivers/brcmfmac'
 CC, WIN = 0x18000000, 0x80
-CHIPCTL, GPIOOUT, GPIOOUTEN, PMU_CC_ADDR, PMU_CC_DATA = 0x28, 0x64, 0x68, 0x650, 0x654
+CHIPCTL, GPIOOUT, GPIOOUTEN = 0x28, 0x64, 0x68
+FEMCTRL = 1 << 4     # CCTRL4360_DISCRETE_FEMCTRL_MODE
 
 
 def log(msg):
@@ -70,23 +78,17 @@ def restore(dev):
             if r32(0) & 0xffff != 0xaa52:
                 return f'not a BCM43602 at ChipCommon (id {r32(0):08x})'
 
-            def pmu2():
-                w32(PMU_CC_ADDR, 2)
-                return r32(PMU_CC_DATA)
-
-            pmu_addr = r32(PMU_CC_ADDR)
-            state = lambda: (r32(CHIPCTL), r32(GPIOOUT), r32(GPIOOUTEN), pmu2())
-            fmt = lambda s: 'chipcontrol=%08x gpioout=%08x gpioouten=%08x pmu_chipctl[2]=%08x' % s
+            # the GPIO registers are only read, for the log
+            state = lambda: (r32(CHIPCTL), r32(GPIOOUT), r32(GPIOOUTEN))
+            fmt = lambda s: 'chipcontrol=%08x gpioout=%08x gpioouten=%08x' % s
             before = state()
-            w32(CHIPCTL, before[0] | 0x00400090)
-            w32(GPIOOUT, (before[1] & ~0x7000) | 0x6000)
-            w32(GPIOOUTEN, before[2] | 0x7000)
-            w32(PMU_CC_ADDR, 2)
-            w32(PMU_CC_DATA, (before[3] | (1 << 19)) & ~(1 << 30))
+            if not before[0] & FEMCTRL:
+                w32(CHIPCTL, before[0] | FEMCTRL)
             after = state()
-            w32(PMU_CC_ADDR, pmu_addr)
+            if not after[0] & FEMCTRL:
+                return f'bit 4 did not take ({fmt(after)})'
             if after == before:
-                log(f'pins already set ({fmt(after)})')
+                log(f'bit 4 already set ({fmt(after)})')
             else:
                 log(f'before: {fmt(before)}')
                 log(f'after : {fmt(after)}')
@@ -124,7 +126,7 @@ def main():
             if err is None:
                 break
         if err:
-            log(f'{err}; nothing changed')
+            log(f'ERROR {err}')
     except Exception as e:      # never block the resume
         log(f'ERROR {type(e).__name__}: {e}')
     finally:

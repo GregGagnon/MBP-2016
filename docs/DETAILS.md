@@ -251,12 +251,13 @@ Notes:
 - **5 GHz joins fail after a wake** (both bands listed, connected on 2.4 GHz, and
   connecting to the 5 GHz network is refused, `ASSOC-REJECT status_code=16` in
   `journalctl -t wpa_supplicant`): a sleep on battery cuts the Wi-Fi chip's power, which
-  wipes the front-end pin setup that Apple's firmware makes at boot (`chipcontrol`,
-  GPIO 12 to 14 and one PMU register). 5 GHz then receives but cannot transmit until a
-  reboot. On AC the chip keeps power. `/usr/libexec/wifi-fem` writes the pins back on
-  every wake, before the sleep hook binds the Wi-Fi driver again; `journalctl -t wifi-fem`
-  shows a `before:` and `after:` pair after a battery sleep and `pins already set` after
-  one on AC. If it logs an error instead, run `sudo /usr/libexec/wifi-fem` by hand.
+  clears bit 4 of its `chipcontrol` register, which Apple's firmware sets at boot. 5 GHz
+  then receives but cannot transmit until a reboot. On AC the chip keeps power.
+  `/usr/libexec/wifi-fem` sets the bit again on every wake, before the sleep hook binds
+  the Wi-Fi driver; `journalctl -t wifi-fem` shows a `before:` and `after:` pair after a
+  battery sleep and `bit 4 already set` after one on AC. Linux does this itself from
+  commit `dab5da625c6c` on; once the image's kernel has it, the script can go. If it
+  logs an error instead, run `sudo /usr/libexec/wifi-fem` by hand.
   Measured 2026-12-31 on this laptop; the values match the MacBookPro13,3's in
   [macbookpro13-3-linux](https://github.com/noahprundeanu/macbookpro13-3-linux), where
   the script comes from. Driver reloads, PCI resets and regulatory changes do not help.
