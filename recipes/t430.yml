@@ -1,0 +1,49 @@
+---
+# yaml-language-server: $schema=https://schema.blue-build.org/recipe-v1.json
+# image will be published to ghcr.io/<user>/<name>
+name: t430
+description: Fedora Silverblue for my ThinkPad T430s, with the same software as the mbp-2016 image.
+
+base-image: ghcr.io/ublue-os/silverblue-main
+# The ThinkPad needs no out-of-tree drivers, so nothing ties it to a kernel.
+# Kept on the same Fedora release as recipe.yml so the shared packages and
+# scripts are built against one release; raise the two together, by hand.
+image-version: 45
+
+# The machine's settings mirror hosts/thinkpad and modules/thinkpad-power.nix
+# in my NixOS configuration (gagnon_nixos).
+modules:
+  - type: files
+    files:
+      - source: system # files/system/*: shared by every image in this repository
+        destination: /
+      - source: system-t430 # files/system-t430/*: this machine only
+        destination: /
+
+  # Packages and 1Password, shared with the other recipes.
+  - from-file: common/packages.yml
+
+  - type: dnf
+    install:
+      packages:
+        # Ghostty needs OpenGL 4.3; the HD 4000 graphics stop at 4.2, so this
+        # machine's terminal is foot, as on NixOS.
+        - foot
+
+  # Release-archive apps, shared services (bootc updates, Tailscale, Syncthing)
+  # and Flatpaks, shared with the other recipes.
+  - from-file: common/apps.yml
+
+  - type: systemd
+    system:
+      enabled:
+        - thinkpad-battery-thresholds.service # charge between 75% and 80%
+
+  - type: kargs
+    arch: x86_64
+    kargs:
+      # Deep (S3) resume is unreliable on this ThinkPad; suspend to idle instead.
+      # Revisit after isolating the BIOS and AX200 Wi-Fi/Bluetooth changes.
+      - mem_sleep_default=s2idle
+
+  - type: signing # this sets up the proper policy & signing files for signed images to work fully
