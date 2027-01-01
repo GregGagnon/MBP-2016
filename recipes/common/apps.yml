@@ -1,0 +1,45 @@
+---
+# yaml-language-server: $schema=https://schema.blue-build.org/module-list-v1.json
+# Apps without an RPM repo, shared services and Flatpaks, for every image in
+# this repository (recipe.yml, t430.yml).
+modules:
+  # Apps without an RPM repo, and /var fix-ups for packaged apps.
+  - type: script
+    scripts:
+      - install-claude-desktop.sh  # official .deb, signature-verified, unpacked into /usr
+      - install-release-tools.sh   # atuin, Codex CLI, Quarto, sesh and tealdeer, pinned in files/local/release-tools.lock
+      - var-to-tmpfiles.sh         # recreate package-owned /var dirs at boot
+
+  - type: systemd
+    system:
+      enabled:
+        # Automatic updates through bootc; a drop-in in files/system makes it
+        # stage the image for the next reboot instead of rebooting by itself.
+        - bootc-fetch-apply-updates.timer
+        - tailscaled.service           # Tailscale daemon; signed out until `tailscale up`
+      disabled:
+        # The base image's updater; rpm-ostree skips the image's kernel arguments.
+        - rpm-ostreed-automatic.timer
+    user:
+      enabled:
+        - syncthing.service            # starts in every user's session at login
+
+  - type: default-flatpaks
+    configurations:
+      - notify: true # Send notification after install/uninstall is finished (true/false)
+        scope: system
+        # If no repo information is specified, Flathub will be used by default
+        install: # system flatpaks we want all users to have and not remove
+          - org.mozilla.firefox
+          - org.gnome.Loupe
+          - org.gnome.Papers # PDF viewer; GNOME's default handler for application/pdf
+          - org.libreoffice.LibreOffice
+          # The base image ships almost no GNOME apps; these fill the gaps.
+          - org.gnome.Showtime                   # video player, GNOME's default
+          - io.github.celluloid_player.Celluloid # mpv-based player: more formats, subtitles
+          - org.gnome.Decibels                   # audio files
+          - org.gnome.Calculator
+          - org.gnome.TextEditor
+          - com.mattjakeman.ExtensionManager     # GNOME Shell extensions
+          - com.github.tchx84.Flatseal           # Flatpak permissions
+      - scope: user # Also add Flathub user repo, but no user packages

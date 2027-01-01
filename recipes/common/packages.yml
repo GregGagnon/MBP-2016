@@ -1,0 +1,123 @@
+---
+# yaml-language-server: $schema=https://schema.blue-build.org/module-list-v1.json
+# Packages every image in this repository gets (recipe.yml, t430.yml).
+modules:
+  - type: dnf
+    repos:
+      copr:
+        - atim/starship
+        - scottames/ghostty # recommended by ghostty.org; not in Fedora's repos
+        - lihaohong/yazi    # yazi file manager; not in Fedora's repos
+        - lilay/topgrade    # topgrade updater; not in Fedora's repos
+      files:
+        - claude-code.repo   # files/dnf/: official Anthropic repo
+        - chatgpt.repo       # files/dnf/: official OpenAI repo (key vendored)
+        - google-chrome.repo # files/dnf/: official Google repo
+        - rex.repo           # files/dnf/: official Superlogical repo
+        - https://cli.github.com/packages/rpm/gh-cli.repo # newer gh than Fedora's
+    install:
+      packages:
+        - micro
+        - starship
+        # Diagnostics; the MacBook helper scripts also use setpci.
+        - pciutils
+        - usbutils
+        - iw
+        # Terminal and editors
+        - ghostty
+        - btop
+        - neovim
+        - emacs
+        # What my Doom Emacs config (dotfiles, ~/.config/doom) calls or compiles:
+        # vterm's module (cmake, libtool, libvterm), the jinx spell checker's
+        # module (enchant2), mu4e mail (mu ships mu4e; mbsync; msmtp), Org export,
+        # shell script linting
+        - cmake
+        - libtool
+        - libvterm-devel
+        - enchant2-devel
+        - maildir-utils
+        - isync
+        - msmtp
+        - pandoc-cli
+        - ShellCheck # linting for the sh module
+        # R; the R meta-package pulls R-devel and compilers, for CRAN packages.
+        # (Quarto is installed by install-release-tools.sh.)
+        - R
+        # Shell and CLI tools configured by the dotfiles (atuin, sesh and tealdeer come
+        # from install-release-tools.sh; oh-my-zsh and tmux plugins live in $HOME)
+        - zsh
+        - zsh-autosuggestions
+        - zsh-syntax-highlighting
+        - tmux
+        - fzf
+        - ripgrep
+        - fd-find
+        - bat
+        - eza
+        - zoxide
+        - thefuck
+        # thefuck imports distutils, which Python 3.12+ only has via setuptools
+        - python3-setuptools
+        - lazygit
+        - yazi
+        - topgrade
+        - uv
+        - git-lfs
+        - git-delta # diff pager (`delta`) for git and lazygit; needs core.pager set in the dotfiles
+        - yq
+        - direnv
+        # PDFs: search inside them, add a text layer to scans (pulls in tesseract)
+        - pdfgrep
+        - ocrmypdf
+        # Video from the terminal or yazi
+        - mpv
+        - yt-dlp
+        # Backups to the T3600 over Tailscale
+        - restic
+        # Diagnostics and small conveniences I have on my other machines
+        - duf
+        - ncdu
+        - hyperfine
+        - fastfetch
+        - strace
+        - lm_sensors
+        - nmap
+        - iperf3
+        - gnome-tweaks
+        # Terminal and editor font
+        - jetbrains-mono-fonts-all
+        # GitHub CLI
+        - gh
+        # Dotfiles manager: user settings live in $HOME, outside the image (see README)
+        - chezmoi
+        # AI tools (Claude Desktop and Codex CLI come from scripts below)
+        - claude-code
+        - chatgpt
+        # Claude Desktop runtime helpers (its .deb Recommends; tray icon support)
+        - bubblewrap
+        - socat
+        - libayatana-appindicator-gtk3
+        # Browser for the Apple Music web app (Widevine included)
+        - google-chrome-stable
+        # Rex terminal server (each user then runs `rex server install`)
+        - rex
+        # Private network between my machines (then `sudo tailscale up`, see README)
+        - tailscale
+        # File sync between my machines; runs per user, web UI on 127.0.0.1:8384
+        - syncthing
+    remove:
+      packages:
+        # example: removing firefox (in favor of the flatpak)
+        # "firefox" is the main package, "firefox-langpacks" is a dependency
+        - firefox
+        - firefox-langpacks # also remove firefox dependency (not required for all packages, this is a special case)
+
+  # 1Password desktop app and `op` CLI from 1Password's RPM repo. BlueBuild's
+  # installer also gives the app's helpers fixed groups (onepassword 1500,
+  # onepassword-cli 1600, through sysusers.d), which an atomic image needs for
+  # browser and CLI integration. /opt/1Password (op-ssh-sign for git commit
+  # signing) is relocated into /usr by BlueBuild's automatic /opt handling.
+  - type: bling
+    install:
+      - 1password

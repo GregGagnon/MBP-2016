@@ -11,8 +11,8 @@
 set -euo pipefail
 
 PACKAGES=(rex google-chrome-stable chatgpt claude-code)
-TMPFILES=/usr/lib/tmpfiles.d/mbp-2016-var.conf
-SYSUSERS=/usr/lib/sysusers.d/mbp-2016.conf
+TMPFILES=/usr/lib/tmpfiles.d/image-packages-var.conf
+SYSUSERS=/usr/lib/sysusers.d/image-packages.conf
 
 declare -A users=() groups=()
 {

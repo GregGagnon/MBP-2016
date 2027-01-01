@@ -36,7 +36,8 @@ current, and what to do when something fails.
 | chezmoi | Fedora; applies your dotfiles (see [Per-user setup](#per-user-setup)) |
 | Tailscale, Syncthing | Fedora; `tailscaled` runs at boot, Syncthing in each user's session (see [Per-user setup](#per-user-setup)) |
 | restic, direnv, duf, ncdu, hyperfine, fastfetch, strace, lm_sensors, nmap, iperf3, GNOME Tweaks, JetBrains Mono | Fedora |
-| LibreOffice | Flathub (installed on first boot) |
+| git-delta (`delta`), yq, pdfgrep, ocrmypdf, mpv, yt-dlp | Fedora |
+| LibreOffice, Papers (PDF viewer), Showtime and Celluloid (video), Decibels (audio), Calculator, Text Editor, Extension Manager, Flatseal | Flathub (installed on first boot) |
 
 Apps update with the image, not in-app; run `sudo bootc upgrade`. Packages from dnf
 repositories (and Claude Desktop, from Anthropic's signed apt repository) are taken at
@@ -100,7 +101,10 @@ files/scripts/
   install-release-tools.sh    atuin, Codex, Quarto, sesh and tealdeer, at the pinned tag and checksum
 files/local/wifi-macaddr      this image's locally administered Wi-Fi MAC
 files/local/release-tools.lock  pinned release tags + SHA-256 (written by the script below)
-files/system/                 local additions (applespi in the initramfs)
+files/system/                 files not tied to one machine (updates through bootc, Apple Music launcher)
+files/system-mbp-2016/        MacBook only: applespi in the initramfs
+recipes/recipe.yml            the MacBook image
+recipes/common/               packages, apps and services, included by the recipe
 scripts/sync-upstream.sh      re-vendor upstream (used by CI, or by hand)
 scripts/base-image-kernel.sh  kernel version of the base image, from the registry
 scripts/supported-base-tag.sh newest base image tag whose kernel the audio driver accepts

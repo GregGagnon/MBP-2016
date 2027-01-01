@@ -18,120 +18,13 @@ image-version: 45
 modules:
   - type: files
     files:
-      - source: system
-        destination: / # copies files/system/* (* means everything inside it) into your image's root folder /
+      - source: system # files/system/*: shared by every image in this repository
+        destination: /
+      - source: system-mbp-2016 # files/system-mbp-2016/*: this machine only
+        destination: /
 
-  - type: dnf
-    repos:
-      copr:
-        - atim/starship
-        - scottames/ghostty # recommended by ghostty.org; not in Fedora's repos
-        - lihaohong/yazi    # yazi file manager; not in Fedora's repos
-        - lilay/topgrade    # topgrade updater; not in Fedora's repos
-      files:
-        - claude-code.repo   # files/dnf/: official Anthropic repo
-        - chatgpt.repo       # files/dnf/: official OpenAI repo (key vendored)
-        - google-chrome.repo # files/dnf/: official Google repo
-        - rex.repo           # files/dnf/: official Superlogical repo
-        - https://cli.github.com/packages/rpm/gh-cli.repo # newer gh than Fedora's
-    install:
-      packages:
-        - micro
-        - starship
-        # Used by the MacBook helper scripts (setpci) and for diagnostics.
-        - pciutils
-        - usbutils
-        - iw
-        # Terminal and editors
-        - ghostty
-        - btop
-        - neovim
-        - emacs
-        # What my Doom Emacs config (dotfiles, ~/.config/doom) calls or compiles:
-        # vterm's module (cmake, libtool, libvterm), the jinx spell checker's
-        # module (enchant2), mu4e mail (mu ships mu4e; mbsync; msmtp), Org export,
-        # shell script linting
-        - cmake
-        - libtool
-        - libvterm-devel
-        - enchant2-devel
-        - maildir-utils
-        - isync
-        - msmtp
-        - pandoc-cli
-        - ShellCheck # linting for the sh module
-        # R; the R meta-package pulls R-devel and compilers, for CRAN packages.
-        # (Quarto is installed by install-release-tools.sh.)
-        - R
-        # Shell and CLI tools configured by the dotfiles (atuin, sesh and tealdeer come
-        # from install-release-tools.sh; oh-my-zsh and tmux plugins live in $HOME)
-        - zsh
-        - zsh-autosuggestions
-        - zsh-syntax-highlighting
-        - tmux
-        - fzf
-        - ripgrep
-        - fd-find
-        - bat
-        - eza
-        - zoxide
-        - thefuck
-        # thefuck imports distutils, which Python 3.12+ only has via setuptools
-        - python3-setuptools
-        - lazygit
-        - yazi
-        - topgrade
-        - uv
-        - git-lfs
-        - direnv
-        # Backups to the T3600 over Tailscale
-        - restic
-        # Diagnostics and small conveniences I have on my other machines
-        - duf
-        - ncdu
-        - hyperfine
-        - fastfetch
-        - strace
-        - lm_sensors
-        - nmap
-        - iperf3
-        - gnome-tweaks
-        # Terminal and editor font
-        - jetbrains-mono-fonts-all
-        # GitHub CLI
-        - gh
-        # Dotfiles manager: user settings live in $HOME, outside the image (see README)
-        - chezmoi
-        # AI tools (Claude Desktop and Codex CLI come from scripts below)
-        - claude-code
-        - chatgpt
-        # Claude Desktop runtime helpers (its .deb Recommends; tray icon support)
-        - bubblewrap
-        - socat
-        - libayatana-appindicator-gtk3
-        # Browser for the Apple Music web app (Widevine included)
-        - google-chrome-stable
-        # Rex terminal server (each user then runs `rex server install`)
-        - rex
-        # Private network between my machines (then `sudo tailscale up`, see README)
-        - tailscale
-        # File sync between my machines; runs per user, web UI on 127.0.0.1:8384
-        - syncthing
-    remove:
-      packages:
-        # example: removing firefox (in favor of the flatpak)
-        # "firefox" is the main package, "firefox-langpacks" is a dependency
-        - firefox
-        - firefox-langpacks # also remove firefox dependency (not required for all packages, this is a special case)
-
-  # 1Password desktop app and `op` CLI from 1Password's RPM repo. BlueBuild's
-  # installer also gives the app's helpers fixed groups (onepassword 1500,
-  # onepassword-cli 1600, through sysusers.d), which an atomic image needs for
-  # browser and CLI integration. /opt/1Password (op-ssh-sign for git commit
-  # signing) is relocated into /usr by BlueBuild's automatic /opt handling.
-  - type: bling
-    install:
-      - 1password
+  # Packages and 1Password, shared with the other recipes.
+  - from-file: common/packages.yml
 
   # MacBookPro13,2 hardware support, from files/upstream/rcarmo (see README).
   # Config goes first: its dracut and modprobe files must exist before the
@@ -141,28 +34,15 @@ modules:
       - install-macbook-config.sh
       - build-macbook-kmods.sh
 
-  # Apps without an RPM repo, and /var fix-ups for packaged apps.
-  - type: script
-    scripts:
-      - install-claude-desktop.sh  # official .deb, signature-verified, unpacked into /usr
-      - install-release-tools.sh   # atuin, Codex CLI, Quarto, sesh and tealdeer, pinned in files/local/release-tools.lock
-      - var-to-tmpfiles.sh         # recreate package-owned /var dirs at boot
+  # Release-archive apps, shared services (bootc updates, Tailscale, Syncthing)
+  # and Flatpaks, shared with the other recipes.
+  - from-file: common/apps.yml
 
   - type: systemd
     system:
       enabled:
         - macbook-usbc-runtime.service # keep Alpine Ridge USB-C hotplug detection working
         - macbook-fan-floor.service    # stepped SMC minimum fan speed
-        # Automatic updates through bootc; a drop-in in files/system makes it
-        # stage the image for the next reboot instead of rebooting by itself.
-        - bootc-fetch-apply-updates.timer
-        - tailscaled.service           # Tailscale daemon; signed out until `tailscale up`
-      disabled:
-        # The base image's updater; rpm-ostree skips the image's kernel arguments.
-        - rpm-ostreed-automatic.timer
-    user:
-      enabled:
-        - syncthing.service            # starts in every user's session at login
 
   - type: kargs
     arch: x86_64
@@ -171,17 +51,6 @@ modules:
       - firmware_class.path=/etc/firmware/macbook-wifi
       # Disable Broadcom firmware-initiated roaming (also set in modprobe.d).
       - brcmfmac.roamoff=1
-
-  - type: default-flatpaks
-    configurations:
-      - notify: true # Send notification after install/uninstall is finished (true/false)
-        scope: system
-        # If no repo information is specified, Flathub will be used by default
-        install: # system flatpaks we want all users to have and not remove
-          - org.mozilla.firefox
-          - org.gnome.Loupe
-          - org.libreoffice.LibreOffice
-      - scope: user # Also add Flathub user repo, but no user packages
 
   # Regenerate the initramfs with the Touch Bar, audio and Wi-Fi drivers and
   # the Wi-Fi NVRAM (dracut.conf.d from the kit and the kmod packages).
