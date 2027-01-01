@@ -29,7 +29,8 @@ jobs:
       matrix:
         recipe:
           # !! Add your recipes here
-          - recipe.yml
+          - recipe.yml # MacBookPro13,2 (image mbp-2016)
+          - t430.yml   # ThinkPad T430s (image t430)
     steps:
       # the build is fully handled by the reusable github action
       - name: Build Custom Image
