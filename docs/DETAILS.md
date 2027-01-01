@@ -101,10 +101,11 @@ files/scripts/
   install-release-tools.sh    atuin, Codex, Quarto, sesh and tealdeer, at the pinned tag and checksum
 files/local/wifi-macaddr      this image's locally administered Wi-Fi MAC
 files/local/release-tools.lock  pinned release tags + SHA-256 (written by the script below)
-files/system/                 files not tied to one machine (updates through bootc, Apple Music launcher)
+files/system/                 files every image gets (updates through bootc, Apple Music launcher)
 files/system-mbp-2016/        MacBook only: applespi in the initramfs
-recipes/recipe.yml            the MacBook image
-recipes/common/               packages, apps and services, included by the recipe
+files/system-t430/            ThinkPad only (see the README)
+recipes/recipe.yml            the MacBook image; recipes/t430.yml the ThinkPad image
+recipes/common/               packages, apps and services both recipes include
 scripts/sync-upstream.sh      re-vendor upstream (used by CI, or by hand)
 scripts/base-image-kernel.sh  kernel version of the base image, from the registry
 scripts/supported-base-tag.sh newest base image tag whose kernel the audio driver accepts
