@@ -95,11 +95,10 @@ files/upstream/rcarmo/        pristine copy, pinned in UPSTREAM (never edited by
   packaging/*.spec, tarballs/ kmod specs + exact Source0 tarballs
   rebuild-kit/files/          config, NVRAM, helper scripts
 files/scripts/
-  install-macbook-config.sh   installs the kit; /usr/local -> /usr, /etc -> /usr/lib; fixed Wi-Fi MAC
+  install-macbook-config.sh   installs the kit; /usr/local -> /usr, /etc -> /usr/lib
   build-macbook-kmods.sh      rpmbuilds the specs for the image kernel, installs, verifies
   lib/supported-kernels.sh    reads the kernel series the audio spec accepts
   install-release-tools.sh    atuin, Codex, Quarto, sesh and tealdeer, at the pinned tag and checksum
-files/local/wifi-macaddr      this image's locally administered Wi-Fi MAC
 files/local/release-tools.lock  pinned release tags + SHA-256 (written by the script below)
 files/system/                 files every image gets (updates through bootc, Apple Music launcher)
 files/system-mbp-2016/        MacBook only: applespi in the initramfs, Wi-Fi pin restore after sleep
@@ -118,8 +117,12 @@ Differences from upstream's manual install: helpers live in `/usr/sbin` (on Atom
 modprobe, dracut, logind, sleep, NetworkManager dispatcher and TuneD profile files live
 in their `/usr/lib` vendor directories instead of `/etc` (see below); the drivers are built as
 kernel-specific kmods at image build time instead of akmods on the laptop; kernel
-arguments come from `bootc` kargs.d; the Wi-Fi NVRAM uses one fixed MAC instead of a
-random one per install.
+arguments come from `bootc` kargs.d; the Wi-Fi NVRAM keeps upstream's placeholder MAC
+instead of a random one per install. That placeholder is the card's hardware address on
+every laptop running the image, but it is not used on the air: NetworkManager's Fedora
+default (`wifi.cloned-mac-address=stable-ssid`) generates an address per laptop and per
+network, and a random one for scans. A profile set to `wifi.cloned-mac-address permanent`
+would use the shared placeholder, so don't set that.
 
 ### Changing a setting on the laptop
 

@@ -12,11 +12,14 @@
 #      own copy, and a file edited there keeps the local version forever and
 #      silently ignores later image updates. To override a vendor file on the
 #      laptop, put a file of the same name in the /etc directory.
-#   3. The NVRAM's published placeholder MAC is replaced with this image's fixed
-#      locally administered address (files/local/wifi-macaddr), instead of a
-#      random one generated per install. The result is also installed
-#      under /usr/lib/firmware, so a Wi-Fi rebind after sleep finds it without
-#      the firmware_class.path kernel argument.
+#   3. The NVRAM keeps upstream's published placeholder MAC, instead of a
+#      random one generated per install. An image is the same on every laptop,
+#      so any address written here would be shared and public. The address a
+#      laptop shows on the air comes from NetworkManager instead: Fedora's
+#      22-wifi-mac-addr.conf generates one per laptop and per network, and a
+#      random one for scans. The build fails if that default is missing. The
+#      NVRAM is also installed under /usr/lib/firmware, so a Wi-Fi rebind
+#      after sleep finds it without the firmware_class.path kernel argument.
 #   4. No runtime steps (restorecon, daemon-reload, reloads): the image build
 #      labels files, and services are enabled through the recipe.
 # The vendored copy in files/upstream/rcarmo is never modified.
@@ -26,9 +29,6 @@ FILES=$(cd "$(dirname "$0")/.." && pwd)
 KIT="$FILES/upstream/rcarmo/rebuild-kit/files"
 NVRAM_REL=etc/firmware/macbook-wifi/brcm/brcmfmac43602-pcie.txt
 PLACEHOLDER_MAC=00:90:4c:0d:f4:3e
-
-mac=$(tr -d '[:space:]' < "$FILES/local/wifi-macaddr")
-[[ $mac =~ ^[0-9a-f]{2}(:[0-9a-f]{2}){5}$ ]] || { echo "bad MAC in files/local/wifi-macaddr: $mac" >&2; exit 1; }
 
 # Print where a kit file (path relative to the kit root) is installed.
 # Returns 1 for a location this script has not been taught about.
@@ -84,7 +84,12 @@ fi
 nvram="/$NVRAM_REL"
 grep -qx "macaddr=$PLACEHOLDER_MAC" "$nvram" \
   || { echo "upstream NVRAM no longer carries the expected placeholder MAC; review before building" >&2; exit 1; }
-sed -i "s/^macaddr=.*/macaddr=$mac/" "$nvram"
+
+# Every laptop running this image has that placeholder as its hardware address.
+# It must never be the address used on a network: NetworkManager's default for
+# Wi-Fi profiles has to generate one.
+grep -qsE '^wifi\.cloned-mac-address=stable' /usr/lib/NetworkManager/conf.d/*.conf \
+  || { echo "no generated Wi-Fi MAC default in /usr/lib/NetworkManager/conf.d; every laptop would join networks with $PLACEHOLDER_MAC" >&2; exit 1; }
 
 # A second copy on the kernel's default firmware path. The sleep hook unbinds
 # Wi-Fi before S3 and rebinds it on wake, and that rebind reads the NVRAM from
@@ -108,4 +113,4 @@ fi
 
 in_etc=0
 for dst in "${installed[@]}"; do [[ $dst == /etc/* ]] && in_etc=$((in_etc + 1)); done
-echo "Installed ${#installed[@]} files from the upstream kit ($in_etc in /etc, the rest under /usr); Wi-Fi NVRAM macaddr=$mac, also at $nvram_default"
+echo "Installed ${#installed[@]} files from the upstream kit ($in_etc in /etc, the rest under /usr); Wi-Fi NVRAM with the placeholder MAC, also at $nvram_default"
